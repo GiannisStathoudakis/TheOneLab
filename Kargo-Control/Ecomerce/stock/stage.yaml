@@ -1,3 +1,4 @@
+# NOTE: A single 'production' stage is configured here strictly for POC demonstration.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Stage
 metadata:
