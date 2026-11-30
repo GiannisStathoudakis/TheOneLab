@@ -1,0 +1,42 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: payment-prod
+  namespace: ecommerce
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: payment-images
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      steps:
+        - uses: git-clone
+          config:
+            repoURL: https://github.com/GiannisStathoudakis/springboot-kafka-streams-microservices-demo.git
+            checkout:
+              - branch: master
+                path: ./workspace
+
+        - uses: yaml-update
+          config:
+            path: ./workspace/chart/values/payment/values.yaml
+            updates:
+              - key: tag
+                value: ${{ imageFrom('ghcr.io/giannisstathoudakis/ms-payment').Tag }}
+
+        - uses: git-commit
+          config:
+            path: ./workspace
+            message: "chore(payment): update image tag via Kargo"
+
+        - uses: git-push
+          config:
+            path: ./workspace
+
+        - uses: argocd-update
+          config:
+            apps:
+              - name: ms-payment

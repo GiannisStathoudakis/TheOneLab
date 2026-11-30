@@ -1,17 +1,17 @@
+
 # NOTE: A single 'production' stage is configured here strictly for POC demonstration.
-# The target microservices are forked from a monorepo and are updated together as a 
-# single deployment unit to maintain simplicity and avoid unnecessary repository splitting.
+
 
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Stage
 metadata:
-  name: production
+  name: orders-prod
   namespace: ecommerce
 spec:
   requestedFreight:
     - origin:
         kind: Warehouse
-        name: ecommerce-images
+        name: orders-images
       sources:
         direct: true
   promotionTemplate:
@@ -23,23 +23,19 @@ spec:
             checkout:
               - branch: master
                 path: ./workspace
-                
+
         - uses: yaml-update
           config:
-            path: ./workspace/chart/values.yaml 
+            path: ./workspace/chart/values/orders/values.yaml
             updates:
-              - key: microservices.orders.tag
+              - key: tag
                 value: ${{ imageFrom('ghcr.io/giannisstathoudakis/ms-orders').Tag }}
-              - key: microservices.payment.tag
-                value: ${{ imageFrom('ghcr.io/giannisstathoudakis/ms-payment').Tag }}
-              - key: microservices.stock.tag
-                value: ${{ imageFrom('ghcr.io/giannisstathoudakis/ms-stock').Tag }}
-                
+
         - uses: git-commit
           config:
             path: ./workspace
-            message: "chore: update microservices image tags via Kargo"
-            
+            message: "chore(orders): update image tag via Kargo"
+
         - uses: git-push
           config:
             path: ./workspace
@@ -47,4 +43,4 @@ spec:
         - uses: argocd-update
           config:
             apps:
-              - name: ecommerce-microservices
+              - name: ms-orders
