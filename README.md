@@ -7,43 +7,42 @@ It acts as a comprehensive e-commerce microservices application featuring multip
 
 ## System Architecture
 
+## System Architecture
+
 ```mermaid
 flowchart TB
+    subgraph GitOps["Supply Chain & GitOps"]
+        direction LR
+        GHA["GitHub Actions<br/>SAST / Trivy / SBOM"] --> GHCR[("GHCR")] --> Kargo["Kargo"] --> ArgoCD["ArgoCD"]
+    end
+
     subgraph Edge["North-South & Identity"]
-        Client(["User / Traffic"])
-        Envoy["Envoy Gateway<br/>Gateway API + TLS"]
-        Authentik["Authentik SSO"]
+        direction LR
+        Client(["Users"]) --> Envoy["Envoy Gateway<br/>Gateway API"]
+        Envoy -. OIDC .-> Authentik["Authentik"]
     end
 
-    subgraph GitOps["Supply Chain & Continuous Delivery"]
-        GHA["GitHub Actions<br/>GitLeaks • Semgrep • Trivy • SBOM"]
-        GHCR[("GHCR")]
-        Kargo["Kargo Promotion"]
-        ArgoCD["ArgoCD"]
-    end
-
-    subgraph Cluster["RKE2 Kubernetes Cluster (Cilium eBPF + WireGuard + Hubble)"]
-        subgraph Apps["E-Commerce Microservices (ecommerce)"]
-            SB["Spring Boot Services<br/>Distroless JRE + OTel Agent"]
-            KEDA["KEDA Autoscaler"]
+    subgraph Cluster["RKE2 Cluster (Cilium eBPF • WireGuard • Hubble)"]
+        subgraph Security["Security, Policy & DNS"]
+            Vault["Vault"] --> ESO["ESO"]
+            Kyverno["Kyverno + PSA"]
+            Tetragon["Tetragon<br/>eBPF IPS"]
+            DNS["NodeLocal DNS<br/>eBPF LRP"]
         end
 
-        subgraph Security["Platform Networking & Security"]
-            Vault["HashiCorp Vault"]
-            ESO["External Secrets"]
-            Kyverno["Kyverno + PSA"]
-            Tetragon["Cilium Tetragon<br/>eBPF Runtime IPS"]
-            DNS["NodeLocal DNSCache<br/>Cilium eBPF LRP"]
+        subgraph Apps["Microservices (ecommerce)"]
+            SB["Spring Boot<br/>Distroless + OTel"]
+            KEDA["KEDA"]
         end
 
         subgraph Data["State & Streaming"]
-            MySQL[("MySQL<br/>OpenEBS LVM")]
+            MySQL[("MySQL<br/>OpenEBS")]
             RP["Redpanda<br/>Kafka API"]
-            Garage[("Garage S3<br/>Object Storage")]
+            Garage[("Garage S3")]
         end
 
-        subgraph Observability["Unified Telemetry"]
-            Alloy["Grafana Alloy"]
+        subgraph Observability["Unified Telemetry & LGTM"]
+            Alloy["Grafana Alloy<br/>Non-Root"]
             Loki["Loki"]
             Mimir["Mimir"]
             Tempo["Tempo"]
@@ -52,30 +51,23 @@ flowchart TB
         end
     end
 
-    %% Edge & Auth
-    Client --> Envoy
-    Envoy -. OIDC Auth .-> Authentik
-    Envoy --> SB
-
-    %% GitOps Pipeline
-    GHA --> GHCR --> Kargo --> ArgoCD
+    %% Cross-group Flows
     ArgoCD -. Reconciles .-> Cluster
-
-    %% App & Security Flows
-    Vault --> ESO --> SB
+    Envoy --> SB
+    ESO --> SB
     KEDA -. Scales .-> SB
-    KEDA -. PromQL P95 .-> Mimir
+    KEDA -. PromQL .-> Mimir
     SB --> MySQL
     SB <--> RP
 
     %% Observability Flows
     SB -- OTLP --> Alloy
-    Tetragon -- Security Events --> Alloy
+    Tetragon -- Events --> Alloy
     Alloy -- Logs --> Loki
     Alloy -- Metrics --> Mimir
     Alloy -- Traces --> RP
     RP --> Tempo
-    Alloy -- JFR Profiles --> Pyroscope
+    Alloy -- Profiles --> Pyroscope
     Loki & Mimir & Tempo & Pyroscope --> Garage
     Grafana --> Loki & Mimir & Tempo & Pyroscope
 ```
