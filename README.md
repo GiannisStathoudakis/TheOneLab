@@ -7,69 +7,63 @@ It acts as a comprehensive e-commerce microservices application featuring multip
 
 ## System Architecture
 
-## System Architecture
+### 1. GitOps Delivery & Application Runtime
 
 ```mermaid
-flowchart TB
-    subgraph GitOps["Supply Chain & GitOps"]
-        direction LR
-        GHA["GitHub Actions<br/>SAST / Trivy / SBOM"] --> GHCR[("GHCR")] --> Kargo["Kargo"] --> ArgoCD["ArgoCD"]
+flowchart LR
+    subgraph CI["DevSecOps Supply Chain"]
+        GHA["GitHub Actions<br/>SAST / Trivy"] --> GHCR[("GHCR")] --> Kargo["Kargo"] --> ArgoCD["ArgoCD"]
     end
 
-    subgraph Edge["North-South & Identity"]
-        direction LR
-        Client(["Users"]) --> Envoy["Envoy Gateway<br/>Gateway API"]
+    subgraph Edge["Ingress & Auth"]
+        Users(["Users"]) --> Envoy["Envoy Gateway<br/>Gateway API"]
         Envoy -. OIDC .-> Authentik["Authentik"]
     end
 
-    subgraph Cluster["RKE2 Cluster (Cilium eBPF • WireGuard • Hubble)"]
-        subgraph Security["Security, Policy & DNS"]
-            Vault["Vault"] --> ESO["ESO"]
-            Kyverno["Kyverno + PSA"]
-            Tetragon["Tetragon<br/>eBPF IPS"]
-            DNS["NodeLocal DNS<br/>eBPF LRP"]
-        end
-
-        subgraph Apps["Microservices (ecommerce)"]
-            SB["Spring Boot<br/>Distroless + OTel"]
-            KEDA["KEDA"]
-        end
-
-        subgraph Data["State & Streaming"]
-            MySQL[("MySQL<br/>OpenEBS")]
-            RP["Redpanda<br/>Kafka API"]
-            Garage[("Garage S3")]
-        end
-
-        subgraph Observability["Unified Telemetry & LGTM"]
-            Alloy["Grafana Alloy<br/>Non-Root"]
-            Loki["Loki"]
-            Mimir["Mimir"]
-            Tempo["Tempo"]
-            Pyroscope["Pyroscope"]
-            Grafana["Grafana UI"]
-        end
+    subgraph Cluster["RKE2 Cluster (Cilium eBPF / WireGuard / NodeLocal DNS / Kyverno)"]
+        Vault["Vault"] --> ESO["ESO"] --> Apps["Spring Boot<br/>Distroless"]
+        Apps --> MySQL[("MySQL<br/>OpenEBS")]
+        Apps <--> RP["Redpanda<br/>Kafka API"]
     end
 
-    %% Cross-group Flows
-    ArgoCD -. Reconciles .-> Cluster
-    Envoy --> SB
-    ESO --> SB
-    KEDA -. Scales .-> SB
-    KEDA -. PromQL .-> Mimir
-    SB --> MySQL
-    SB <--> RP
+    ArgoCD -. Syncs .-> Cluster
+    Envoy --> Apps
+```
 
-    %% Observability Flows
-    SB -- OTLP --> Alloy
+### 2. Unified Observability & Security Pipeline
+
+```mermaid
+flowchart LR
+    subgraph Sources["Telemetry & Security"]
+        Apps["Spring Boot<br/>OTel Agent"]
+        Tetragon["Tetragon<br/>eBPF IPS"]
+    end
+
+    Alloy["Grafana Alloy"]
+
+    subgraph LGTM["Distributed LGTM"]
+        Loki["Loki"]
+        Mimir["Mimir"]
+        Tempo["Tempo"]
+        Pyroscope["Pyroscope"]
+    end
+
+    RP["Redpanda<br/>Trace Buffer"]
+    Garage[("Garage S3")]
+    Grafana["Grafana UI"]
+    KEDA["KEDA<br/>Autoscaler"]
+
+    Apps -- OTLP --> Alloy
     Tetragon -- Events --> Alloy
+
     Alloy -- Logs --> Loki
     Alloy -- Metrics --> Mimir
-    Alloy -- Traces --> RP
-    RP --> Tempo
     Alloy -- Profiles --> Pyroscope
-    Loki & Mimir & Tempo & Pyroscope --> Garage
-    Grafana --> Loki & Mimir & Tempo & Pyroscope
+    Alloy -- Traces --> RP --> Tempo
+
+    LGTM --> Garage
+    LGTM --> Grafana
+    Mimir -. PromQL P95 .-> KEDA
 ```
 
 
@@ -134,7 +128,7 @@ In an enterprise cloud topology, the platform shifts from a standalone cluster d
 
 | Component | Role |
 | :--- | :--- |
-| **Grafana** | Unified dashboard visualization, Alerting and APM UI |
+| **Grafana** | Unified dashboard visualization and APM UI |
 | **Grafana Alloy** | Primary telemetry pipeline acting as a **Unified Agent**. It seamlessly ingests all application telemetry (**logs, metrics, traces, and profiles**) natively via OTLP directly from the Spring Boot OpenTelemetry Agents. It features **Intelligent Multi-Tenancy Routing** and **Embedded Host Metrics**. It dynamically splits telemetry into distinct 'App' and 'Infra' tenants at the edge, and utilizes OTel filter processors to proactively drop high-cardinality noise (e.g., `/health` and `/ready` traces) before routing them to the decoupled backends. |
 | **Grafana Mimir (Distributed)** | Horizontally scalable, highly available time-series metrics database. Deployed in microservices topology (Isolating Read/Write paths). *(Cost-optimized: S3-backed storage with Memcached acceleration)* |
 | **Loki (SimpleScalable)** | Log aggregation and querying. Decouples ingestion from querying to prevent heavy searches from impacting log writes. *(Cost-optimized: S3-backed storage with dynamic stream-level retention)* |
