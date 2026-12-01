@@ -66,6 +66,8 @@ flowchart LR
     Mimir -. PromQL P95 .-> KEDA
 ```
 
+## Infrastructure Stack
+
 ### Core Networking & Storage
 
 | Component | Role |
