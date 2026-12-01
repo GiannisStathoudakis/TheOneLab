@@ -16,8 +16,16 @@ spec:
             - secretRef:
                 name: mimir-s3-credentials
 
+        minio:
+          enabled: false
         kafka:
-          enabled: false 
+          enabled: false
+        gateway:
+          enabled: false
+        rollout_operator:
+          enabled: false
+        alertmanager:
+          enabled: false
 
         mimir:
           structuredConfig:
@@ -27,6 +35,8 @@ spec:
               push_grpc_method_enabled: true
               ring:
                 replication_factor: 1
+            ruler:
+              alertmanager_url: ""
             blocks_storage:
               backend: s3
               s3:
@@ -45,41 +55,6 @@ spec:
                 access_key_id: ${AWS_ACCESS_KEY_ID}
                 secret_access_key: ${AWS_SECRET_ACCESS_KEY}
                 insecure: true
-                
-            #alertmanager_storage:
-            #  backend: s3
-            #  s3:
-            #    endpoint: garage.garage.svc.cluster.local:3900
-            #    region: garage
-            #    bucket_name: mimir-alertmanager
-            #    access_key_id: ${AWS_ACCESS_KEY_ID}
-            #    secret_access_key: ${AWS_SECRET_ACCESS_KEY}
-            #    insecure: true
-            #alertmanager:
-            #  fallback_config_file: /etc/alertmanager-fallback/alertmanager.yaml
-
-        minio:
-          enabled: false
-        gateway:
-          enabled: false
-        rollout_operator:
-          enabled: false
-        alertmanager:
-          enabled: false
-          
-        #alertmanager:
-        #  replicas: 1
-        #  statefulSet:
-        #    enabled: true
-        #  fallbackConfig: "" 
-        #  extraVolumes:
-        #    - name: alertmanager-fallback
-        #      secret:
-        #        secretName: alertmanager-fallback-config
-        #  extraVolumeMounts:
-        #    - name: alertmanager-fallback
-        #      mountPath: /etc/alertmanager-fallback
-        #      readOnly: true
 
         ingester:
           replicas: 1
@@ -178,7 +153,7 @@ spec:
         chunks-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 512  # Overriding the insane 8192MB default
+          allocatedMemory: 512 # Overriding the 8192MB default
           resources:
             requests:
               cpu: 50m
@@ -190,7 +165,7 @@ spec:
         index-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 512  # Overriding the default 2048MB
+          allocatedMemory: 512 # Overriding the 2048MB default
           resources:
             requests:
               cpu: 50m
@@ -202,7 +177,7 @@ spec:
         metadata-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 256  # Overriding the default 512MB
+          allocatedMemory: 256 # Overriding the 512MB default
           resources:
             requests:
               cpu: 50m
@@ -214,7 +189,7 @@ spec:
         results-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 256
+          allocatedMemory: 256 # Overriding the 512MB default
           resources:
             requests:
               cpu: 50m
