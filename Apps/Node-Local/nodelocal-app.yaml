@@ -26,7 +26,6 @@ metadata:
 data:
   Corefile: |
     cluster.local:53 {
-      log
       errors
       cache 30
       reload
@@ -37,7 +36,6 @@ data:
     }
     
     kublab.org:53 {
-      log
       errors
       cache 30
       reload
@@ -48,7 +46,6 @@ data:
     }
 
     .:53 {
-      log
       errors
       cache 30
       reload
