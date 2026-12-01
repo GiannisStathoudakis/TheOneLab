@@ -16,7 +16,7 @@ flowchart LR
     end
 
     subgraph Edge["Ingress & Auth"]
-        Users(["Users"]) --> Envoy["Envoy Gateway<br/>Gateway API"]
+        Users(["Users"]) --> Envoy["Envoy Gateway API"]
         Envoy -. OIDC .-> Authentik["Authentik"]
     end
 
