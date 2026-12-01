@@ -7,36 +7,39 @@ spec:
     matchLabels:
       kubernetes.io/os: "linux"
   ingress:
-  #Allow ssh
-  - toPorts:
-    - ports:
-      - port: "22"
-        protocol: TCP
-    fromCIDR:
-    - "192.168.80.0/24"
+    #Allow ssh
+    - fromCIDR:
+        - "10.17.3.0/24"
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
 
-  #Allow http/https
-  - toPorts:
-    - ports:
-      - port: "80"
-        protocol: TCP
-      - port: "443"
-        protocol: TCP
+    # Allow HTTP/HTTPS ingress
+    - toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
 
-  #Allow Node-to-Node Cluster Traffic
-  - fromCIDR:
-    - "192.168.80.0/24"
-    toPorts:
-    - ports:
-      - port: "6443"     #K8s API Server
-        protocol: TCP
-      - port: "9345"     #RKE2 Supervisor
-        protocol: TCP
-      - port: "10250"    #Kubelet API
-        protocol: TCP
-      - port: "4240"     #Cilium Health
-        protocol: TCP
-      - port: "51871"    #Cilium Wireguard Tunnel
-        protocol: UDP
+    # Allow Node-to-Node & Local Host Control-Plane Traffic
+    - fromEntities:
+        - "host"
+        - "remote-node"
+      fromCIDR:
+        - "10.17.3.0/24"
+      toPorts:
+        - ports:
+            - port: "6443"   #K8s API Server
+              protocol: TCP
+            - port: "9345"   #RKE2 Supervisor
+              protocol: TCP
+            - port: "10250"  #Kubelet API
+              protocol: TCP
+            - port: "4240"   #Cilium Health
+              protocol: TCP
+            - port: "51871"  #Cilium WireGuard Tunnel
+              protocol: UDP
 
 #2379 & 2380 if i have HA with Masters

@@ -16,24 +16,24 @@ metadata:
   name: spring-allow-ingress-envoy-alloy
   namespace: ecommerce
 spec:
-  podSelector: {} 
+  podSelector: {}
   policyTypes:
-  - Ingress
+    - Ingress
   ingress:
-  - from:
-    # Allow traffic from Envoy Gateway
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: envoy-gateway-system
-    # Allow traffic from Alloy
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: alloy
-    ports:
-    - protocol: TCP
-      port: 8080
-    - protocol: TCP
-      port: 9091
+    - from:
+        # Allow traffic from Envoy Gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        # Allow traffic from Alloy
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: grafana
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 9091
 ---
 #Default Deny except same namespace pods
 apiVersion: networking.k8s.io/v1

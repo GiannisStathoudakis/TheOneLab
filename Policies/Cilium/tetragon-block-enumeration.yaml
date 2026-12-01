@@ -1,35 +1,38 @@
-# NOTE: POC security template targeting tooling & infra workloads (e.g., Grafana/Redpanda).
-# Distroless application workloads lack these system binaries entirely.
-
 apiVersion: cilium.io/v1alpha1
-kind: TracingPolicyNamespaced
+kind: TracingPolicy
 metadata:
   name: block-enumeration-tools
-  namespace: my-apps-namespace
 spec:
-  kprobes:
-  - call: "sys_execve"
-    syscall: true
-    message: "Security Alert: System Enumeration & Reconnaissance blocked!"
-    selectors:
-    - matchArgs:
-      - index: 0
-        operator: "Equal"
+  podSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: NotIn
         values:
-        # User/Group Enumeration
-        - "/usr/bin/whoami"
-        - "/usr/bin/id"
-        - "/usr/bin/w"
-        - "/usr/bin/getent"
-        # System/OS Enumeration
-        - "/usr/bin/uname"
-        - "/usr/bin/lscpu"
-        - "/usr/bin/lsblk"
-        - "/usr/bin/hostname"
-        # Network Enumeration
-        - "/sbin/ip"
-        - "/sbin/ifconfig"
-        - "/sbin/arp"
-        - "/sbin/route"
-      matchActions:
-      - action: Sigkill
+          - kube-system
+          - cilium-secrets
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      message: "Security Alert: System Enumeration & Reconnaissance blocked."
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                # User/Group Enumeration
+                - "/usr/bin/whoami"
+                - "/usr/bin/id"
+                - "/usr/bin/w"
+                - "/usr/bin/getent"
+                # System/OS Enumeration
+                - "/usr/bin/uname"
+                - "/usr/bin/lscpu"
+                - "/usr/bin/lsblk"
+                - "/usr/bin/hostname"
+                # Network Enumeration
+                - "/sbin/ip"
+                - "/sbin/ifconfig"
+                - "/sbin/arp"
+                - "/sbin/route"
+          matchActions:
+            - action: Sigkill
