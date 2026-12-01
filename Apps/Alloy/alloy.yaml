@@ -13,7 +13,7 @@ spec:
       values: |
         controller:
           type: daemonset
-          hostPID: true 
+          hostPID: false
           hostNetwork: true
           dnsPolicy: ClusterFirstWithHostNet
 
@@ -38,6 +38,12 @@ spec:
           clustering:
             enabled: true
 
+          extraEnv:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+
           extraPorts:
             - name: otlp-grpc
               port: 4317
@@ -60,8 +66,12 @@ spec:
               memory: 1024Mi
 
           securityContext:
-            runAsUser: 0
-            runAsGroup: 0
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
 
           rbac:
             create: true
@@ -98,7 +108,7 @@ spec:
                 role = "pod"
                 selectors {
                   role  = "pod"
-                  field = "spec.nodeName=" + coalesce(env("HOSTNAME"), constants.hostname)
+                  field = "spec.nodeName=" + env("NODE_NAME")
                 }
               }
 
@@ -161,7 +171,7 @@ spec:
                 targets = discovery.kubernetes.nodes.targets
                 rule {
                   source_labels = ["__meta_kubernetes_node_name"]
-                  regex         = coalesce(env("HOSTNAME"), constants.hostname)
+                  regex         = env("NODE_NAME")
                   action        = "keep"
                 }
               }
@@ -230,19 +240,21 @@ spec:
                 forward_to = [loki.write.loki_infra.receiver]
                 stage.json {
                   expressions = {
-                    pod       = "process.pod.name",
-                    namespace = "process.pod.namespace",
-                    event     = "process.event_type",
-                    binary    = "process.binary",
+                    pod       = "not_null(process_exec.process.pod.name, process_kprobe.process.pod.name, process_lsm.process.pod.name)",
+                    namespace = "not_null(process_exec.process.pod.namespace, process_kprobe.process.pod.namespace, process_lsm.process.pod.namespace)",
+                    binary    = "not_null(process_exec.process.binary, process_kprobe.process.binary, process_lsm.process.binary)",
                   }
                 }
+                stage.static_labels {
+                  values = { log_type = "tetragon_security" }
+                }
                 stage.labels {
+                  values = { namespace = "namespace" }
+                }
+                stage.structured_metadata {
                   values = {
-                    pod       = "pod",
-                    namespace = "namespace",
-                    event     = "event",
-                    binary    = "binary",
-                    log_type  = "tetragon_security",
+                    pod    = "pod",
+                    binary = "binary",
                   }
                 }
               }
@@ -357,7 +369,7 @@ spec:
                 }
                 rule {
                   source_labels = ["__meta_kubernetes_endpoint_node_name"]
-                  regex         = coalesce(env("HOSTNAME"), constants.hostname)
+                  regex         = env("NODE_NAME")
                   action        = "keep"
                 }
                 rule {
@@ -391,6 +403,10 @@ spec:
                 procfs_path = "/host/proc"
                 sysfs_path  = "/host/sys"
                 rootfs_path = "/host/root"
+
+                filesystem {
+                  mount_points_exclude = "^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+|var/lib/containers/storage/.+|var/lib/kubelet/.+|var/lib/rancher/.+)($|/)"
+                }
               }
 
               prometheus.scrape "host_metrics" {
@@ -403,7 +419,7 @@ spec:
 
                 rule {
                   target_label = "instance"
-                  replacement  = coalesce(env("HOSTNAME"), constants.hostname)
+                  replacement  = env("NODE_NAME")
                 }
                 rule {
                   target_label = "job"
