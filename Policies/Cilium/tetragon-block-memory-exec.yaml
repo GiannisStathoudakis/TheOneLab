@@ -1,0 +1,27 @@
+# Blocks execution directly from RAM (/memfd) or writable temp directories
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: block-memory-exec
+spec:
+  podSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: NotIn
+        values:
+          - kube-system
+          - cilium-secrets
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      message: "Security Alert: Execution from memory or /tmp blocked."
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Prefix"
+              values:
+                - "/memfd:"
+                - "/tmp/"
+                - "/dev/shm/"
+          matchActions:
+            - action: Sigkill

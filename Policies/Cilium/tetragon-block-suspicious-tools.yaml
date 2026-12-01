@@ -12,6 +12,7 @@ spec:
         values:
           - kube-system
           - cilium-secrets
+          - ecommerce
   kprobes:
     #Block -i in shell
     - call: "sys_execve"

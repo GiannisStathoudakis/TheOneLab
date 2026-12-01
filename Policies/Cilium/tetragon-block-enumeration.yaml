@@ -10,6 +10,7 @@ spec:
         values:
           - kube-system
           - cilium-secrets
+          - ecommerce
   kprobes:
     - call: "sys_execve"
       syscall: true
