@@ -1,9 +1,12 @@
-This directory serves as a **blueprint and practical showcase** of the security posture for the Kubernetes cluster, demonstrating a **Defense in Depth** strategy across multiple layers of the infrastructure. 
-
-While these manifests act as a foundational baseline rather than an exhaustive list of every production rule, they illustrate the core architectural mindset: instead of relying on a single perimeter, security is implemented at the Network, Runtime, Pod, and Admission levels.
+This directory defines the baseline security guardrails for the cluster, applying a **Defense in Depth** approach across the Host, Network, Admission, and Kernel Runtime layers rather than relying on a single perimeter.
 
 ## Architecture Structure
 
-* **`/cilium`**: Examples of eBPF-based Network & Runtime Security (using Cilium & Tetragon). This includes advanced Threat Detection (HIDS) mechanisms, actively monitoring spontaneous egress connections and instantly blocking malicious processes (e.g., reverse shells, reconnaissance/enumeration tools) at the kernel level via `SIGKILL`.
-* **`/kubernetes`**: Blueprints for native API restrictions and Micro-segmentation (Zero-Trust NetworkPolicies, Pod Security Standards, and Resource limits).
-* **`/kyverno`**: Example of Admission Control policies, enforcing configuration best practices (such as workload immutability and Read-Only root filesystems) before workloads are accepted by the API Server.
+- **`/cilium`**:
+  - **Host Firewall (`CiliumClusterwideNetworkPolicy`):** Replaces traditional OS-level firewalling (UFW, explicitly disabled during VM provisioning) with declarative, GitOps-managed eBPF host policies. Restricts node-level ingress on Linux hosts, isolating control-plane and internal cluster ports (`6443`, `9345`, `10250`, WireGuard, and host-networked Alloy OTLP endpoints) to internal cluster/node entities while exposing only public HTTP/HTTPS (`80`/`443`) and management SSH.
+  - **eBPF Runtime Enforcement (`Tetragon`):** Uses kernel-level `sys_execve` kprobes to terminate (`SIGKILL`) interactive reverse shells and enumeration/reconnaissance binaries across standard workloads. Hardened Distroless namespaces (`ecommerce`) are excluded from standard binary blocks to preserve ephemeral container debugging (`kubectl debug`), while remaining protected by `block-memory-exec` against fileless execution from RAM (`/memfd:`) or writable `/tmp` directories.
+- **`/kubernetes`**:
+  - **Pod Security Standards & Resource Guardrails:** Enforces the `restricted` Pod Security Admission profile (blocking root execution, privilege escalation, and unsafe capabilities) alongside namespace `LimitRange` defaults on `ecommerce`.
+  - **Network Micro-segmentation (`NetworkPolicy`):** Isolates workload ingress so application ports (`8080`, `9091`) only accept traffic from Envoy Gateway, Grafana Alloy, and intra-namespace services.
+- **`/kyverno`**:
+  - **Admission Control (`ClusterPolicy`):** Blocks mutable `:latest` container image tags at admission time to enforce immutable, digest/SHA-pinned GitOps deployments.
