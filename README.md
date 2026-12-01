@@ -4,6 +4,83 @@ The lab utilizes a custom fork ([springboot-kafka-streams-microservices-demo](ht
 
 It acts as a comprehensive e-commerce microservices application featuring multiple Java Spring Boot services, MySQL database integration (utilizing Vault's dynamic credentials), and real-time event-driven streams powered by Redpanda.
 
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    subgraph Edge["North-South & Identity"]
+        Client(["User / Traffic"])
+        Envoy["Envoy Gateway<br/>Gateway API + TLS"]
+        Authentik["Authentik SSO"]
+    end
+
+    subgraph GitOps["Supply Chain & Continuous Delivery"]
+        GHA["GitHub Actions<br/>GitLeaks • Semgrep • Trivy • SBOM"]
+        GHCR[("GHCR")]
+        Kargo["Kargo Promotion"]
+        ArgoCD["ArgoCD"]
+    end
+
+    subgraph Cluster["RKE2 Kubernetes Cluster (Cilium eBPF + WireGuard + Hubble)"]
+        subgraph Apps["E-Commerce Microservices (ecommerce)"]
+            SB["Spring Boot Services<br/>Distroless JRE + OTel Agent"]
+            KEDA["KEDA Autoscaler"]
+        end
+
+        subgraph Security["Platform Networking & Security"]
+            Vault["HashiCorp Vault"]
+            ESO["External Secrets"]
+            Kyverno["Kyverno + PSA"]
+            Tetragon["Cilium Tetragon<br/>eBPF Runtime IPS"]
+            DNS["NodeLocal DNSCache<br/>Cilium eBPF LRP"]
+        end
+
+        subgraph Data["State & Streaming"]
+            MySQL[("MySQL<br/>OpenEBS LVM")]
+            RP["Redpanda<br/>Kafka API"]
+            Garage[("Garage S3<br/>Object Storage")]
+        end
+
+        subgraph Observability["Unified Telemetry"]
+            Alloy["Grafana Alloy"]
+            Loki["Loki"]
+            Mimir["Mimir"]
+            Tempo["Tempo"]
+            Pyroscope["Pyroscope"]
+            Grafana["Grafana UI"]
+        end
+    end
+
+    %% Edge & Auth
+    Client --> Envoy
+    Envoy -. OIDC Auth .-> Authentik
+    Envoy --> SB
+
+    %% GitOps Pipeline
+    GHA --> GHCR --> Kargo --> ArgoCD
+    ArgoCD -. Reconciles .-> Cluster
+
+    %% App & Security Flows
+    Vault --> ESO --> SB
+    KEDA -. Scales .-> SB
+    KEDA -. PromQL P95 .-> Mimir
+    SB --> MySQL
+    SB <--> RP
+
+    %% Observability Flows
+    SB -- OTLP --> Alloy
+    Tetragon -- Security Events --> Alloy
+    Alloy -- Logs --> Loki
+    Alloy -- Metrics --> Mimir
+    Alloy -- Traces --> RP
+    RP --> Tempo
+    Alloy -- JFR Profiles --> Pyroscope
+    Loki & Mimir & Tempo & Pyroscope --> Garage
+    Grafana --> Loki & Mimir & Tempo & Pyroscope
+```
+
+
 ## Target Enterprise Architecture & Cloud Topology
 
 **TheOneLab** is architected around declarative GitOps and cloud-native primitives, designed to bridge the operational gap between edge/on-prem environments and a managed, highly available cloud compute plane.
