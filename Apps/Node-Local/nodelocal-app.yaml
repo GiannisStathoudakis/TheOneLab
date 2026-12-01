@@ -83,37 +83,39 @@ spec:
         k8s-app: node-local-dns-ebpf
     spec:
       serviceAccountName: node-local-dns-ebpf
+      tolerations:
+        - operator: Exists
       containers:
-      - name: coredns-cache
-        image: registry.k8s.io/coredns/coredns:v1.14.6
-        args: [ "-conf", "/etc/Corefile" ]
-        ports:
-        - containerPort: 53
-          name: udp-53
-          protocol: UDP
-        - containerPort: 53
-          name: tcp-53
-          protocol: TCP
-        - containerPort: 9253
-          name: metrics
-          protocol: TCP
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            memory: 128Mi
-        volumeMounts:
-        - mountPath: /etc/Corefile
-          name: config-volume
-          subPath: Corefile
+        - name: coredns-cache
+          image: registry.k8s.io/coredns/coredns:v1.14.6
+          args: [ "-conf", "/etc/Corefile" ]
+          ports:
+            - containerPort: 53
+              name: udp-53
+              protocol: UDP
+            - containerPort: 53
+              name: tcp-53
+              protocol: TCP
+            - containerPort: 9253
+              name: metrics
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - mountPath: /etc/Corefile
+              name: config-volume
+              subPath: Corefile
       volumes:
-      - name: config-volume
-        configMap:
-          name: node-local-dns-ebpf
-          items:
-          - key: Corefile
-            path: Corefile
+        - name: config-volume
+          configMap:
+            name: node-local-dns-ebpf
+            items:
+              - key: Corefile
+                path: Corefile
 
 ---
 apiVersion: cilium.io/v2
