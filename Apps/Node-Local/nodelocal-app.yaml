@@ -85,7 +85,7 @@ spec:
       containers:
         - name: coredns-cache
           image: registry.k8s.io/coredns/coredns:v1.14.6
-          args: [ "-conf", "/etc/Corefile" ]
+          args: [ "-conf", "/etc/coredns/Corefile" ]
           ports:
             - containerPort: 53
               name: udp-53
@@ -103,9 +103,9 @@ spec:
             limits:
               memory: 128Mi
           volumeMounts:
-            - mountPath: /etc/Corefile
+            - mountPath: /etc/coredns
               name: config-volume
-              subPath: Corefile
+              readOnly: true
       volumes:
         - name: config-volume
           configMap:
