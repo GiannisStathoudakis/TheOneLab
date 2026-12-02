@@ -115,7 +115,6 @@ flowchart LR
 | **Loki (SimpleScalable)** | Log aggregation and querying. Decouples ingestion from querying to prevent heavy searches from impacting log writes. *(Cost-optimized: S3-backed storage with dynamic stream-level retention)* |
 | **Tempo (Distributed)** | Highly scalable tracing backend. Utilizes an event-driven architecture by consuming traces from **Redpanda (Kafka API)** to prevent data loss during traffic spikes. Includes an active Metrics-Generator for RED metrics. *(Cost-optimized: S3-backed with strict 7-day retention)* |
 | **Pyroscope** | Continuous application profiling backend. It ingests JFR profiles natively via OTLP directly from the Spring Boot applications. *(Cost-optimized: S3-backed with strict 7-day retention)* |
-| **Robusta KRR** | *(Planned)* Kubernetes Resource Recommender for compute right-sizing and minimizing idle over-provisioning |
 | **Hubble** | Network and service communication flow observability (via Cilium) |
 
 ---
