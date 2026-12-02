@@ -30,11 +30,11 @@ flowchart LR
     Envoy --> Apps
 ```
 
-### 2. Unified Observability & Security Pipeline
+### 2. Unified Observability Pipeline
 
 ```mermaid
 flowchart LR
-    subgraph Sources["Telemetry & Security"]
+    subgraph Sources["Telemetry"]
         Apps["Spring Boot<br/>OTel Agent"]
         Tetragon["Tetragon<br/>eBPF IPS"]
     end
