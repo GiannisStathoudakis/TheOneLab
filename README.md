@@ -48,18 +48,21 @@ flowchart LR
         Pyroscope["Pyroscope"]
     end
 
-    RP["Redpanda<br/>Trace Buffer"]
+    RP["Redpanda<br/>Kafka WAL"]
     Garage[("Garage S3")]
     Grafana["Grafana UI"]
     KEDA["KEDA<br/>Autoscaler"]
 
     Apps -- OTLP --> Alloy
+    Apps -- JFR Profiles --> Pyroscope
     Tetragon -- Events --> Alloy
 
     Alloy -- Logs --> Loki
     Alloy -- Metrics --> Mimir
-    Alloy -- Profiles --> Pyroscope
-    Alloy -- Traces --> RP --> Tempo
+    Alloy -- Traces --> Tempo
+
+    Tempo -- Produce --> RP
+    RP -- Consume --> Tempo
 
     LGTM --> Garage
     LGTM --> Grafana
