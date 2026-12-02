@@ -1,54 +1,40 @@
-# Cluster-wide runtime enforcement policy targeting non-system workloads.
-# Blocks interactive reverse shells and unauthorized network/package utilities at the kernel level.
 apiVersion: cilium.io/v1alpha1
-kind: TracingPolicy
+kind: TracingPolicyNamespaced
 metadata:
   name: block-suspicious-activity
+  namespace: loki
 spec:
-  podSelector:
-    matchExpressions:
-      - key: k8s:io.kubernetes.pod.namespace
-        operator: NotIn
-        values:
-          - kube-system
-          - cilium-secrets
-          - ecommerce
   kprobes:
-    #Block -i in shell
-    - call: "sys_execve"
-      syscall: true
-      message: "Security Alert: Interactive Reverse Shell blocked."
+    - call: "security_bprm_check"
+      syscall: false
+      args:
+        - index: 0
+          type: "linux_binprm"
+      message: "Suspicious binary execution in grafana namespace"
       selectors:
+        # kill pkg managers, sudo & netcat tools
         - matchArgs:
             - index: 0
-              operator: "Equal"
+              operator: "Postfix"
               values:
-                - "/bin/bash"
-                - "/bin/sh"
-            - index: 1
-              operator: "Equal"
-              values:
-                - "-i"
+                - "/nc"
+                - "/ncat"
+                - "/netcat"
+                - "/socat"
+                - "/sudo"
+                - "/apt"
+                - "/apt-get"
+                - "/dpkg"
+                - "/apk"
+                - "/yum"
+                - "/dnf"
           matchActions:
             - action: Sigkill
 
-    # Block network reconnaissance, downloading tools & privilege escalation binaries
-    - call: "sys_execve"
-      syscall: true
-      message: "Security Alert: Suspicious binary execution blocked!"
-      selectors:
+        # audit only (init containers use curl/wget)
         - matchArgs:
             - index: 0
-              operator: "Equal"
+              operator: "Postfix"
               values:
-                - "/usr/bin/curl"
-                - "/usr/bin/wget"
-                - "/usr/bin/nc"
-                - "/bin/nc"
-                - "/usr/bin/sudo"
-                - "/usr/bin/apt"
-                - "/sbin/apk"
-                - "/usr/bin/yum"
-                - "/usr/bin/dnf"
-          matchActions:
-            - action: Sigkill
+                - "/curl"
+                - "/wget"

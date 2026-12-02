@@ -1,39 +1,35 @@
 apiVersion: cilium.io/v1alpha1
-kind: TracingPolicy
+kind: TracingPolicyNamespaced
 metadata:
   name: block-enumeration-tools
+  namespace: loki
 spec:
-  podSelector:
-    matchExpressions:
-      - key: k8s:io.kubernetes.pod.namespace
-        operator: NotIn
-        values:
-          - kube-system
-          - cilium-secrets
-          - ecommerce
   kprobes:
-    - call: "sys_execve"
-      syscall: true
+    - call: "security_bprm_check"
+      syscall: false
+      args:
+        - index: 0
+          type: "linux_binprm"
       message: "Security Alert: System Enumeration & Reconnaissance blocked."
       selectors:
         - matchArgs:
             - index: 0
-              operator: "Equal"
+              operator: "Postfix"
               values:
                 # User/Group Enumeration
-                - "/usr/bin/whoami"
-                - "/usr/bin/id"
-                - "/usr/bin/w"
-                - "/usr/bin/getent"
+                - "/whoami"
+                - "/id"
+                - "/w"
+                - "/getent"
                 # System/OS Enumeration
-                - "/usr/bin/uname"
-                - "/usr/bin/lscpu"
-                - "/usr/bin/lsblk"
-                - "/usr/bin/hostname"
+                - "/uname"
+                - "/lscpu"
+                - "/lsblk"
+                - "/hostname"
                 # Network Enumeration
-                - "/sbin/ip"
-                - "/sbin/ifconfig"
-                - "/sbin/arp"
-                - "/sbin/route"
+                - "/ip"
+                - "/ifconfig"
+                - "/arp"
+                - "/route"
           matchActions:
             - action: Sigkill
