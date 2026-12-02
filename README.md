@@ -41,7 +41,7 @@ flowchart LR
 
     Alloy["Grafana Alloy"]
 
-    subgraph LGTM["Distributed LGTM"]
+    subgraph LGTM["Observability"]
         Loki["Loki"]
         Mimir["Mimir"]
         Tempo["Tempo"]
