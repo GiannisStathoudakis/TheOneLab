@@ -26,4 +26,3 @@ spec:
           value: "1; mode=block"
         - name: "Referrer-Policy"
           value: "strict-origin-when-cross-origin"
-#for extra a waf can safe the infra
