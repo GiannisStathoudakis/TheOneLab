@@ -10,7 +10,7 @@ spec:
       args:
         - index: 0
           type: "linux_binprm"
-      message: "Suspicious binary execution in grafana namespace"
+      message: "Suspicious binary execution in loki namespace"
       selectors:
         # kill pkg managers, sudo & netcat tools
         - matchArgs:

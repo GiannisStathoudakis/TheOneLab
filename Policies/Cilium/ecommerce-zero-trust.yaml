@@ -1,0 +1,90 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ecommerce-zero-trust
+  namespace: ecommerce
+spec:
+  endpointSelector: {}
+  ingress:
+    # Allow inbound traffic from Envoy Gateway and Grafana Alloy
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: grafana
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "9091"
+              protocol: TCP
+
+    # Allow intra-namespace communication between microservices
+    - fromEndpoints:
+        - matchLabels: {}
+
+  egress:
+    # Allow DNS lookups (CoreDNS + NodeLocal DNSCache via Cilium LRP)
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: node-local-dns-ebpf
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+
+    # Allow intra-namespace communication between microservices
+    - toEndpoints:
+        - matchLabels: {}
+
+    # Allow telemetry to Alloy and Pyroscope
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: grafana
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: pyroscope
+      toPorts:
+        - ports:
+            - port: "4040"
+              protocol: TCP
+
+    # Allow traffic to Redpanda and MySQL
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: redpanda
+            app.kubernetes.io/name: redpanda
+      toPorts:
+        - ports:
+            - port: "9092"
+              protocol: TCP
+            - port: "9093"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: mysql
+            app: mysql
+      toPorts:
+        - ports:
+            - port: "3306"
+              protocol: TCP
+
+    # Allow outbound HTTPS to approved external domains
+    - toFQDNs:
+        - matchName: "google.com"
+        - matchPattern: "*.google.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -2,11 +2,13 @@ This directory defines the baseline security guardrails for the cluster, applyin
 
 ## Architecture Structure
 
-- **`/cilium`**:
-  - **Host Firewall (`CiliumClusterwideNetworkPolicy`):** Replaces traditional OS-level firewalling (UFW, explicitly disabled during VM provisioning) with declarative, GitOps-managed eBPF host policies. Restricts node-level ingress on Linux hosts, isolating control-plane and internal cluster ports (`6443`, `9345`, `10250`, WireGuard, and host-networked Alloy OTLP endpoints) to internal cluster/node entities while exposing only public HTTP/HTTPS (`80`/`443`) and management SSH.
-  - **eBPF Runtime Enforcement (`Tetragon`):** Uses kernel-level `sys_execve` kprobes to terminate (`SIGKILL`) interactive reverse shells and enumeration/reconnaissance binaries across standard workloads. Hardened Distroless namespaces (`ecommerce`) are excluded from standard binary blocks to preserve ephemeral container debugging (`kubectl debug`), while remaining protected by `block-memory-exec` against fileless execution from RAM (`/memfd:`) or writable `/tmp` directories.
-- **`/kubernetes`**:
-  - **Pod Security Standards & Resource Guardrails:** Enforces the `restricted` Pod Security Admission profile (blocking root execution, privilege escalation, and unsafe capabilities) alongside namespace `LimitRange` defaults on `ecommerce`.
-  - **Network Micro-segmentation (`NetworkPolicy`):** Isolates workload ingress so application ports (`8080`, `9091`) only accept traffic from Envoy Gateway, Grafana Alloy, and intra-namespace services.
-- **`/kyverno`**:
-  - **Admission Control (`ClusterPolicy`):** Blocks mutable `:latest` container image tags at admission time to enforce immutable, digest/SHA-pinned GitOps deployments.
+- **`/Cilium`**:
+  - **Host Firewall (`node-security-policy.yaml` — `CiliumClusterwideNetworkPolicy`):** Replaces traditional OS-level firewalling (UFW, explicitly disabled during VM provisioning) with declarative, GitOps-managed eBPF host policies. Restricts node-level ingress on Linux hosts, isolating control-plane and internal cluster ports (`6443`, `9345`, `10250`, `4240`, WireGuard `51871`, and host-networked Alloy OTLP endpoints) to internal cluster/node entities while exposing only public HTTP/HTTPS (`80`/`443`) and management SSH from the trusted subnet.
+  - **Workload Zero-Trust Micro-segmentation (`ecommerce-zero-trust.yaml` — `CiliumNetworkPolicy`):** Enforces default-deny ingress and egress on the `ecommerce` namespace. Restricts inbound traffic on application ports (`8080`, `9091`) to Envoy Gateway, Grafana Alloy, and intra-namespace services, while blocking unauthorized outbound connections (C2 callbacks, data exfiltration). Whitelists only required internal dependencies (CoreDNS and NodeLocal DNSCache via Cilium LRP, MySQL, Redpanda, Grafana Alloy, Pyroscope, and intra-namespace services) alongside L7 DNS-aware (`toFQDNs`) HTTPS rules for approved external domains.
+  - **eBPF Runtime Enforcement (`Tetragon`):** Uses kernel-level `security_bprm_check` kprobes to enforce runtime execution controls:
+    - **`tetragon-block-memory-exec.yaml` (`TracingPolicy`):** Cluster-wide protection (excluding `kube-system` and `cilium-secrets`) that terminates (`SIGKILL`) fileless execution from RAM (`/memfd:`) and writable temp directories (`/tmp/`, `/dev/shm/`).
+    - **`tetragon-block-enumeration.yaml` & `tetragon-block-suspicious-tools.yaml` (`TracingPolicyNamespaced`):** Targeted enforcement on the `loki` namespace that kills (`SIGKILL`) OS/network reconnaissance utilities (`whoami`, `id`, `ip`, `uname`, etc.), privilege escalation tools (`sudo`), package managers, and reverse-shell binaries (`nc`, `ncat`, `socat`), while keeping `curl`/`wget` in audit-only mode for init containers.
+- **`/Kubernetes`**:
+  - **Pod Security Standards & Resource Guardrails (`spring-apps-namespace.yaml`, `limit-resource.yaml`):** Enforces the `restricted` Pod Security Admission profile (blocking root execution, privilege escalation, and unsafe capabilities) alongside namespace `LimitRange` defaults on `ecommerce`.
+- **`/Kyverno`**:
+  - **Admission Control (`disallow-latest-tag.yaml` — `ClusterPolicy`):** Blocks mutable `:latest` container image tags at admission time to enforce immutable, version/SHA-pinned GitOps deployments.
