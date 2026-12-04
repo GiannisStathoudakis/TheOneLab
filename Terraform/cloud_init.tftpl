@@ -2,16 +2,27 @@
 hostname: ${hostname}
 manage_etc_hosts: true
 timezone: Europe/Athens
-ssh_pwauth: true
+ssh_pwauth: false
+
 users:
   - name: n0id3a
     sudo: ALL=(ALL) NOPASSWD:ALL
     groups: users, admin
     shell: /bin/bash
-    lock_passwd: false
+    lock_passwd: true
     ssh_authorized_keys:
       - ${pub_key}
-chpasswd:
-  list: |
-    n0id3a:${admin_password}
-  expire: False
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-pq-hardening.conf
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      PubkeyAuthentication yes
+      PubkeyAcceptedAlgorithms ssh-ed25519,sk-ssh-ed25519@openssh.com
+      KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+
+runcmd:
+  - sshd -t && systemctl try-reload-or-restart ssh
