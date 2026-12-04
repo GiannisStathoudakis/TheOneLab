@@ -1,9 +1,3 @@
-variable "vm_password" {
-  description = "The shared password for the n0id3a user"
-  type        = string
-  sensitive   = true
-}
-
 variable "master_pool_path" {
   description = "The absolute path on the host for the master KVM storage pool"
   type        = string
@@ -20,12 +14,17 @@ variable "ssh_public_key_path" {
   description = "Path to the public SSH key for Ansible injection"
   type        = string
   default     = "~/.ssh/ansible.pub"
+
+  validation {
+    condition     = can(regex("^(ssh-ed25519|sk-ssh-ed25519@openssh\\.com)\\s+", trimspace(file(pathexpand(var.ssh_public_key_path)))))
+    error_message = "Only Ed25519 SSH public keys are allowed."
+  }
 }
 
 variable "create_k8s_network" {
   description = "Set to true to create the k8s_network, false if it already exists outside this state"
   type        = bool
-  default     = false
+  default     = true
 }
 
 ###############################################
@@ -50,9 +49,9 @@ provider "libvirt" {
 ###############################################
 resource "libvirt_network" "k8s_net" {
   count     = var.create_k8s_network ? 1 : 0
-  
+
   name      = "k8s_network"
-  mode      = "nat" 
+  mode      = "nat"
   domain    = "k8s.local"
   addresses = ["10.17.3.0/24"]
   dhcp {
@@ -66,7 +65,7 @@ resource "libvirt_network" "k8s_net" {
 resource "libvirt_pool" "master_pool" {
   name = "master_pool"
   type = "dir"
-  path = var.master_pool_path 
+  path = var.master_pool_path
 }
 
 resource "libvirt_pool" "worker_pool" {
@@ -123,9 +122,8 @@ resource "libvirt_cloudinit_disk" "commoninit_master" {
   name      = "commoninit_master.iso"
   pool      = libvirt_pool.master_pool.name
   user_data = templatefile("${path.module}/cloud_init.tftpl", {
-    admin_password = var.vm_password
-    hostname       = "master"
-    pub_key        = file(pathexpand(var.ssh_public_key_path))
+    hostname = "master"
+    pub_key  = trimspace(file(pathexpand(var.ssh_public_key_path)))
   })
 }
 
@@ -133,9 +131,8 @@ resource "libvirt_cloudinit_disk" "commoninit_worker" {
   name      = "commoninit_worker.iso"
   pool      = libvirt_pool.worker_pool.name
   user_data = templatefile("${path.module}/cloud_init.tftpl", {
-    admin_password = var.vm_password
-    hostname       = "worker"
-    pub_key        = file(pathexpand(var.ssh_public_key_path))
+    hostname = "worker"
+    pub_key  = trimspace(file(pathexpand(var.ssh_public_key_path)))
   })
 }
 
@@ -144,18 +141,19 @@ resource "libvirt_cloudinit_disk" "commoninit_worker" {
 ###############################################
 # Master Node
 resource "libvirt_domain" "k8s_master" {
-  name   = "k8s-master"
-  memory = "16384" # 16 GB
-  vcpu   = 5       # 5 processors
+  name       = "k8s-master"
+  memory     = "16384" # 16 GB
+  vcpu       = 5       # 5 processors
+  depends_on = [libvirt_network.k8s_net]
 
   cpu {
-      mode = "host-passthrough"
+    mode = "host-passthrough"
   }
 
   cloudinit = libvirt_cloudinit_disk.commoninit_master.id
 
   network_interface {
-    network_name     = "k8s_network"
+    network_name   = "k8s_network"
     addresses      = ["10.17.3.10"]
     wait_for_lease = true
   }
@@ -179,18 +177,19 @@ resource "libvirt_domain" "k8s_master" {
 
 # Worker Node
 resource "libvirt_domain" "k8s_worker" {
-  name   = "k8s-worker"
-  memory = "16384" # 16 GB
-  vcpu   = 5       # 5 processors
+  name       = "k8s-worker"
+  memory     = "16384" # 16 GB
+  vcpu       = 5       # 5 processors
+  depends_on = [libvirt_network.k8s_net]
 
   cpu {
-      mode = "host-passthrough"
+    mode = "host-passthrough"
   }
 
   cloudinit = libvirt_cloudinit_disk.commoninit_worker.id
 
   network_interface {
-    network_name     = "k8s_network"
+    network_name   = "k8s_network"
     addresses      = ["10.17.3.20"]
     wait_for_lease = true
   }
