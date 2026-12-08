@@ -59,6 +59,7 @@
             annotations:
               storageclass.kubernetes.io/is-default-class: "true"
           provisioner: local.csi.openebs.io
+          volumeBindingMode: WaitForFirstConsumer
           parameters:
             storage: "lvm"
             volgroup: "lvmvg"
