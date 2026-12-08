@@ -76,7 +76,7 @@ flowchart LR
 | **Cilium** | CNI, Load Balancer, Hubble Observability, East-West routing (eBPF Kube-Proxy replacement) |
 | **Envoy Gateway** | North-South Traffic Management (Kubernetes Gateway API) |
 | **OpenEBS (LVM)** | High-performance local persistent block storage (LVM LocalPV CSI) |
-| **Garage** | Lightweight, distributed S3-compatible object storage (Mimir, Loki, Tempo & Pyroscope backend) |
+| **Garage** | Lightweight, S3-compatible object storage (Mimir, Loki, Tempo & Pyroscope backend) |
 | **NodeLocal DNSCache (eBPF)** | Caches queries locally to eliminate CoreDNS latency. Uses **Cilium Local Redirect Policies (LRP)** for stateless, iptables-free traffic interception. |
 
 ### GitOps, Management & Security
@@ -84,7 +84,7 @@ flowchart LR
 | Component | Role |
 | :--- | :--- |
 | **ArgoCD** | GitOps Continuous Delivery (CD) engine |
-| **Kargo** | Multi-stage Continuous Promotion & Lifecycle Orchestrator |
+| **Kargo** | GitOps Continuous Promotion & Lifecycle Orchestrator |
 | **Rancher** | Centralized Kubernetes management and cluster dashboard |
 | **KEDA** | Kubernetes Event-driven Autoscaling. Dynamically scales microservice workloads (HPA) based on custom Prometheus (Mimir) telemetry queries. |
 | **Vault** | Centralized Secret & PKI Management (Dynamic, ephemeral database credentials) |
@@ -108,11 +108,11 @@ flowchart LR
 | Component | Role |
 | :--- | :--- |
 | **Grafana** | Unified dashboard visualization and APM UI |
-| **Grafana Alloy** | Primary telemetry pipeline acting as a **Unified Agent**. It seamlessly ingests all application telemetry (**logs, metrics and traces**) natively via OTLP directly from the Spring Boot OpenTelemetry Agents. It features **Intelligent Multi-Tenancy Routing** and **Embedded Host Metrics**. It dynamically splits telemetry into distinct 'App' and 'Infra' tenants at the edge, and utilizes OTel filter processors to proactively drop high-cardinality noise (e.g., `/health` and `/ready` traces) before routing them to the decoupled backends. |
-| **Grafana Mimir (Distributed)** | Horizontally scalable, highly available time-series metrics database. Deployed in microservices topology (Isolating Read/Write paths). *(Cost-optimized: S3-backed storage with Memcached acceleration)* |
+| **Grafana Alloy** | Primary telemetry pipeline acting as a **Unified Agent**. It ingests all application telemetry (**logs, metrics and traces**) natively via OTLP directly from the Spring Boot OpenTelemetry Agents. It features **Multi-Tenancy Routing** and **Embedded Host Metrics**, dynamically splitting telemetry into distinct `app` and `infra` tenants at the edge and using OTel filter processors to drop high-cardinality noise (e.g., `/actuator/health`, `/health`, and `/ready` traces) before routing them to the decoupled backends. |
+| **Grafana Mimir (Distributed)** | Horizontally scalable time-series metrics database deployed in microservices topology (isolating Read/Write paths). *(Cost-optimized: S3-backed storage with Memcached acceleration)* |
 | **Loki (SimpleScalable)** | Log aggregation and querying. Decouples ingestion from querying to prevent heavy searches from impacting log writes. *(Cost-optimized: S3-backed storage with dynamic stream-level retention)* |
-| **Tempo (Distributed)** | Highly scalable tracing backend. Utilizes an event-driven architecture by buffering ingested traces through **Redpanda (Kafka WAL)** between Distributors and Ingesters to prevent data loss during traffic spikes. Includes an active Metrics-Generator for RED metrics. *(Cost-optimized: S3-backed with strict 7-day retention)* |
-| **Pyroscope** | Continuous application profiling backend. It ingests JFR profiles natively via OTLP directly from the Spring Boot applications. *(Cost-optimized: S3-backed with strict 7-day retention)* |
+| **Tempo (Distributed)** | Scalable tracing backend utilizing Tempo 3.x's event-driven architecture—buffering ingested traces through **Redpanda (Kafka WAL)** between Distributors and Block-Builders / Live-Stores (replacing traditional Ingesters). Includes an active Metrics-Generator for RED metrics. *(Cost-optimized: S3-backed with strict 7-day retention)* |
+| **Pyroscope** | Continuous application profiling backend. It ingests JFR profiles directly from the Spring Boot applications. *(Cost-optimized: S3-backed with strict 7-day retention)* |
 | **Hubble** | Network and service communication flow observability (via Cilium) |
 
 ---
@@ -126,9 +126,11 @@ flowchart LR
 
 To ensure secure, automated, and reproducible delivery, the microservices utilize a streamlined **DevSecOps** pipeline powered by **GitHub Actions** and **Helm**:
 
-* **Pre-Build Security Scans:** Source code is actively scanned for hardcoded secrets using **GitLeaks** and statically analyzed for vulnerabilities (SAST) using **Semgrep**.
-* **Build & Distroless Containerization:** Java applications are built via Maven in the CI pipeline and packaged into minimal **Distroless JRE** container images using Docker Buildx. By eliminating the OS shell (`sh`/`bash`) and package managers, we achieve a zero-trust runtime with a drastically reduced attack surface, faster cold starts, and minimal resource consumption (cost & resource optimization). 
-  *(Note: Because distroless images lack a shell, emergency in-pod troubleshooting is strictly handled via Kubernetes Ephemeral Containers using the `kubectl debug` command. This ensures the base image remains 100% secure while still allowing full diagnostic access when necessary).*
-* **Post-Build Vulnerability Scanning:** Before distribution, **Trivy** scans container images for OS and library-level CVEs.
-* **Image Registry & Provenance:** Production-ready container images are pushed to the **GitHub Container Registry (GHCR)** alongside generated Software Bill of Materials (SBOMs).
-* **Helm Chart Delivery:** Application workloads are packaged into standardized **Helm Charts**, allowing declarative GitOps deployments seamlessly managed by ArgoCD and promoted by Kargo.
+- **Pre-Build Security Scans:** Source code is actively scanned for hardcoded secrets using **GitLeaks** and statically analyzed for vulnerabilities (SAST) using **Semgrep**.
+- **Build & Distroless Containerization:** Java applications are built via Maven in the CI pipeline and packaged into minimal **Distroless JRE** container images using Docker Buildx. By eliminating the OS shell (`sh`/`bash`) and package managers, we achieve a hardened runtime with a drastically reduced attack surface, faster cold starts, and minimal resource consumption. 
+  *(Note: Because distroless images lack a shell, emergency in-pod troubleshooting is strictly handled via Kubernetes Ephemeral Containers using `kubectl debug`.)*
+- **Post-Build Vulnerability Scanning:** Before distribution, **Trivy** scans container images for OS and library-level CVEs.
+- **Image Registry & Provenance:** Production-ready container images are pushed to the **GitHub Container Registry (GHCR)** alongside generated Software Bill of Materials (SBOMs).
+- **Helm Chart Delivery:** Application workloads are packaged into standardized **Helm Charts**, allowing declarative GitOps deployments seamlessly managed by ArgoCD and promoted by Kargo.
+
+> **Lab Scope Note:** Designed to run the full distributed microservices topology within a 2-node local cluster (32 GB RAM). Stateful workloads (MySQL, Garage, Redpanda, LGTM) run with `replicas: 1`, Kargo runs a single POC stage, and Redpanda is shared between app messaging and Tempo's WAL—all of which would be separated and scaled for high availability in production.
