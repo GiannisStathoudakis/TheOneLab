@@ -12,7 +12,8 @@
       block:
         - name: 01. Execute Vault setup script inside Pod via stdin
           ansible.builtin.shell: |
-            kubectl exec -i vault-0 -n vault -- sh -s -- "{{ cloudflare_api_token }}" << 'EOF'
+            kubectl exec -i vault-0 -n vault -- sh -s << 'EOF'
+            export CLOUDFLARE_TOKEN='{{ cloudflare_api_token | replace("'", "'\\''") }}'
             {{ lookup('file', 'files/vault-init.sh') }}
             EOF
           register: vault_setup_output

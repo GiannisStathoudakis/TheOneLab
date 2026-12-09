@@ -41,7 +41,12 @@
       ansible.builtin.shell: |
         kubectl exec -i -n vault vault-0 -- sh -s << EOF
         export VAULT_TOKEN='$VAULT_TOKEN'
-        vault write database/config/ecommerce-mysql plugin_name=mysql-database-plugin allowed_roles='*' connection_url='{% raw %}{{username}}:{{password}}{% endraw %}@tcp(mysql.mysql.svc.cluster.local:3306)/?multiStatements=true' username='root' password="{{ mysql_admin_pass.stdout | trim }}"
+        vault write database/config/ecommerce-mysql \
+          plugin_name=mysql-database-plugin \
+          allowed_roles='{{ microservices | map("regex_replace", "$", "-role") | join(",") }}' \
+          connection_url='{% raw %}{{username}}:{{password}}{% endraw %}@tcp(mysql.mysql.svc.cluster.local:3306)/?multiStatements=true' \
+          username='root' \
+          password="{{ mysql_admin_pass.stdout | trim }}"
         EOF
       environment:
         VAULT_TOKEN: "{{ root_token }}"
@@ -57,10 +62,10 @@
           "db_name": "ecommerce-mysql",
           "creation_statements": [
             "CREATE USER '{% raw %}{{name}}{% endraw %}'@'%' IDENTIFIED WITH caching_sha2_password BY '{% raw %}{{password}}{% endraw %}';",
-            "GRANT ALL PRIVILEGES ON ecommerce.* TO '{% raw %}{{name}}{% endraw %}'@'%';"
+            "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON ecommerce.* TO '{% raw %}{{name}}{% endraw %}'@'%';"
           ],
           "revocation_statements": [
-            "DROP USER '{% raw %}{{name}}{% endraw %}'@'%';"
+            "DROP USER IF EXISTS '{% raw %}{{name}}{% endraw %}'@'%';"
           ],
           "default_ttl": "14h",
           "max_ttl": "14h"

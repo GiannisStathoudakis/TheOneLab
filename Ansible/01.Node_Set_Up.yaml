@@ -74,19 +74,6 @@
         state: directory
         mode: '0755'
 
-    - name: 10. Disable Root SSH Login
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: '^#?PermitRootLogin'
-        line: 'PermitRootLogin no'
-      notify: Restart SSH
-
-  handlers:
-    - name: Restart SSH
-      ansible.builtin.service:
-        name: ssh
-        state: restarted
-
 # ==============================================================================
 # PLAY 2: MASTER ONLY SETUP
 # ==============================================================================
@@ -98,7 +85,7 @@
     admin_user: "{{ ansible_user }}"
 
   tasks:
-    - name: 11. Write RKE2 master configuration file
+    - name: 10. Write RKE2 master configuration file
       ansible.builtin.copy:
         dest: /etc/rancher/rke2/config.yaml
         content: |
@@ -113,32 +100,32 @@
             - rke2-servicelb
         mode: '0600'
 
-    - name: 12. Download and execute RKE2 installer
+    - name: 11. Download and execute RKE2 installer
       ansible.builtin.shell: |
         curl -sfL https://get.rke2.io | sh -
       args:
         creates: /usr/local/bin/rke2
 
-    - name: 13. Enable and start rke2-server
+    - name: 12. Enable and start rke2-server
       ansible.builtin.systemd:
         name: rke2-server
         state: started
         enabled: true
 
-    - name: 14. Symlink kubectl to global path
+    - name: 13. Symlink kubectl to global path
       ansible.builtin.file:
         src: /var/lib/rancher/rke2/bin/kubectl
         dest: /usr/local/bin/kubectl
         state: link
 
-    - name: 15. Create .kube directory for admin user
+    - name: 14. Create .kube directory for admin user
       ansible.builtin.file:
         path: "/home/{{ admin_user }}/.kube"
         state: directory
         mode: '0755'
         owner: "{{ admin_user }}"
 
-    - name: 16. Copy cluster kubeconfig to local user
+    - name: 15. Copy cluster kubeconfig to local user
       ansible.builtin.copy:
         src: /etc/rancher/rke2/rke2.yaml
         dest: "/home/{{ admin_user }}/.kube/config"
@@ -146,7 +133,7 @@
         mode: '0600'
         owner: "{{ admin_user }}"
 
-    - name: 17. Add RKE2 binaries to user PATH
+    - name: 16. Add RKE2 binaries to user PATH
       ansible.builtin.lineinfile:
         path: "/home/{{ admin_user }}/.bashrc"
         line: "export PATH=$PATH:/var/lib/rancher/rke2/bin"
@@ -154,7 +141,7 @@
         mode: '0644'
         owner: "{{ admin_user }}"
 
-    - name: 18. Install Latest Helm
+    - name: 17. Install Latest Helm
       ansible.builtin.shell: |
         curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
       args:
@@ -171,24 +158,24 @@
     admin_user: "{{ ansible_user }}"
 
   tasks:
-    - name: 19. Install LVM packages for OpenEBS
+    - name: 18. Install LVM packages for OpenEBS
       ansible.builtin.apt:
         name:
           - lvm2             # Required for OpenEBS LocalPV
           - xfsprogs         # Required for formatting pod volumes
         state: present
 
-    - name: 20. Check if lvmvg Volume Group already exists
+    - name: 19. Check if lvmvg Volume Group already exists
       ansible.builtin.command: vgs lvmvg
       register: vg_check
       failed_when: false
       changed_when: false
 
-    - name: 21. Create LVM Volume Group (lvmvg) on /dev/vdb
+    - name: 20. Create LVM Volume Group (lvmvg) on /dev/vdb
       ansible.builtin.command: vgcreate lvmvg /dev/vdb
       when: vg_check.rc != 0 
 
-    - name: 22. Write RKE2 worker configuration
+    - name: 21. Write RKE2 worker configuration
       ansible.builtin.copy:
         dest: /etc/rancher/rke2/config.yaml
         content: |
@@ -196,18 +183,18 @@
           token: "{{ node_token }}"
         mode: '0600'
 
-    - name: 23. Download and execute RKE2 agent installer
+    - name: 22. Download and execute RKE2 agent installer
       ansible.builtin.shell: curl -sfL https://get.rke2.io | INSTALL_RKE2_TYPE="agent" sh -
       args:
         creates: /usr/local/bin/rke2
 
-    - name: 24. Enable and start rke2-agent
+    - name: 23. Enable and start rke2-agent
       ansible.builtin.systemd:
         name: rke2-agent
         state: started
         enabled: true
 
-    - name: 25. Add RKE2 binaries to worker PATH
+    - name: 24. Add RKE2 binaries to worker PATH
       ansible.builtin.lineinfile:
         path: "/home/{{ admin_user }}/.bashrc"
         line: "export PATH=$PATH:/var/lib/rancher/rke2/bin"
