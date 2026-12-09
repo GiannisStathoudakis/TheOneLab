@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 
-if [ -z "${CLOUDFLARE_TOKEN:-}" ]; then
-    echo "Error: CLOUDFLARE_TOKEN environment variable is required." >&2
+CLOUDFLARE_TOKEN="${1:-}"
+if [ -z "$CLOUDFLARE_TOKEN" ]; then
+    echo "Usage: $0 <cloudflare_api_token>" >&2
     exit 1
 fi
 
@@ -46,84 +47,25 @@ vault auth list | grep -q "^kubernetes/" || vault auth enable kubernetes
 vault write auth/kubernetes/config \
     kubernetes_host="https://kubernetes.default.svc:443" >/dev/null
 
-# ------------------------------------------------------------------
-# Scoped ESO Policies & Roles (Least Privilege)
-# ------------------------------------------------------------------
-echo "Configuring Scoped ESO Policies..."
-
-# 1. cert-manager: ONLY Cloudflare DNS-01 token
-vault policy write eso-cert-manager-policy - << 'HCL'
-path "secret/data/cloudflare" {
-  capabilities = ["read"]
-}
-path "secret/metadata/cloudflare" {
-  capabilities = ["read"]
-}
-HCL
-
-vault write auth/kubernetes/role/eso-cert-manager-role \
-    bound_service_account_names=external-secrets \
-    bound_service_account_namespaces=external-secrets \
-    policies=eso-cert-manager-policy \
-    ttl=1h >/dev/null
-
-# 2. ecommerce: ONLY dynamic DB credentials for microservices
-vault policy write eso-ecommerce-policy - << 'HCL'
-path "database/creds/ms-*" {
-  capabilities = ["read"]
-}
-HCL
-
-vault write auth/kubernetes/role/eso-ecommerce-role \
-    bound_service_account_names=external-secrets \
-    bound_service_account_namespaces=external-secrets \
-    policies=eso-ecommerce-policy \
-    ttl=1h >/dev/null
-
-# 3. platform/infra: KV secrets EXCEPT cloudflare
-vault policy write eso-platform-policy - << 'HCL'
+# Configure ESO policy and role
+echo "Configuring ESO Policies..."
+vault policy write eso-policy - << 'HCL'
 path "secret/data/*" {
   capabilities = ["read"]
 }
 path "secret/metadata/*" {
   capabilities = ["read", "list"]
 }
-path "secret/data/cloudflare" {
-  capabilities = ["deny"]
-}
-path "secret/metadata/cloudflare" {
-  capabilities = ["deny"]
-}
-HCL
-
-vault write auth/kubernetes/role/eso-platform-role \
-    bound_service_account_names=external-secrets \
-    bound_service_account_namespaces=external-secrets \
-    policies=eso-platform-policy \
-    ttl=1h >/dev/null
-
-# 4. kargo (inside ecommerce namespace): ONLY Kargo Git token
-vault policy write eso-kargo-policy - << 'HCL'
-path "secret/data/Kargo" {
-  capabilities = ["read"]
-}
-path "secret/metadata/Kargo" {
-  capabilities = ["read"]
-}
-path "secret/data/secret/Kargo" {
-  capabilities = ["read"]
-}
-path "secret/metadata/secret/Kargo" {
+path "database/creds/*" {
   capabilities = ["read"]
 }
 HCL
 
-vault write auth/kubernetes/role/eso-kargo-role \
+vault write auth/kubernetes/role/eso-role \
     bound_service_account_names=external-secrets \
     bound_service_account_namespaces=external-secrets \
-    policies=eso-kargo-policy \
-    ttl=1h >/dev/null
+    policies=eso-policy \
+    ttl=24h >/dev/null
 
-# Write Cloudflare token via stdin so it never appears in process argv
-printf '{"api-token":"%s"}\n' "$CLOUDFLARE_TOKEN" | vault kv put secret/cloudflare - >/dev/null
+vault kv put secret/cloudflare api-token="$CLOUDFLARE_TOKEN" >/dev/null
 echo "Vault bootstrap complete."
