@@ -6,12 +6,10 @@ metadata:
 spec:
   endpointSelector: {}
   ingress:
-    # Allow inbound traffic from Envoy Gateway and Grafana Alloy
+    # Allow inbound traffic from Envoy Gateway
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: grafana
       toPorts:
         - ports:
             - port: "8080"
@@ -44,10 +42,10 @@ spec:
     - toEndpoints:
         - matchLabels: {}
 
-    # Allow telemetry to Alloy and Pyroscope
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: grafana
+    # Allow OTLP telemetry to hostNetwork Grafana Alloy
+    - toEntities:
+        - host
+        - remote-node
       toPorts:
         - ports:
             - port: "4317"

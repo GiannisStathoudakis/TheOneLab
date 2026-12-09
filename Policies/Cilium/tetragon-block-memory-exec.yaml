@@ -1,16 +1,10 @@
 # Blocks execution directly from RAM (/memfd) or writable temp directories
 apiVersion: cilium.io/v1alpha1
-kind: TracingPolicy
+kind: TracingPolicyNamespaced
 metadata:
   name: block-memory-exec
+  namespace: ecommerce
 spec:
-  podSelector:
-    matchExpressions:
-      - key: k8s:io.kubernetes.pod.namespace
-        operator: NotIn
-        values:
-          - kube-system
-          - cilium-secrets
   kprobes:
     - call: "security_bprm_check"
       syscall: false
