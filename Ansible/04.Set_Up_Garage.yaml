@@ -47,8 +47,6 @@
         - tempo-traces
         - pyroscope-profiles
         - mimir-blocks
-        - mimir-ruler
-        - mimir-alertmanager
       register: bucket_creation
       changed_when: "'created' in bucket_creation.stdout | lower"
       when: "item not in existing_buckets.stdout"
@@ -78,8 +76,6 @@
         - { bucket: 'tempo-traces', key: 'tempo' }
         - { bucket: 'pyroscope-profiles', key: 'pyroscope' }
         - { bucket: 'mimir-blocks', key: 'mimir' }
-        - { bucket: 'mimir-ruler', key: 'mimir' }
-        - { bucket: 'mimir-alertmanager', key: 'mimir' }
       changed_when: false
 
     - name: 07. Save Keys directly to Vault (Only on creation)
