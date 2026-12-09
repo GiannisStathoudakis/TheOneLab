@@ -45,7 +45,6 @@
         content: |
           overlay
           br_netfilter
-          iscsi_tcp
         mode: '0644'
 
     - name: 07. Load kernel modules immediately
@@ -53,7 +52,6 @@
       loop:
         - overlay
         - br_netfilter
-        - iscsi_tcp
       changed_when: false
 
     - name: 08. Set kernel sysctl parameters for Cilium, K8s & Observability
@@ -100,25 +98,7 @@
     admin_user: "{{ ansible_user }}"
 
   tasks:
-
-    - name: 11. Install LVM packages for OpenEBS
-      ansible.builtin.apt:
-        name:
-          - lvm2             # Required for OpenEBS LocalPV
-          - xfsprogs         # Required for formatting pod volumes
-        state: present
-
-    - name: 12. Check if lvmvg Volume Group already exists
-      ansible.builtin.command: vgs lvmvg
-      register: vg_check
-      failed_when: false
-      changed_when: false
-
-    - name: 13. Create LVM Volume Group (lvmvg) on /dev/vdb
-      ansible.builtin.command: vgcreate lvmvg /dev/vdb
-      when: vg_check.rc != 0 
-
-    - name: 14. Write RKE2 master configuration file
+    - name: 11. Write RKE2 master configuration file
       ansible.builtin.copy:
         dest: /etc/rancher/rke2/config.yaml
         content: |
@@ -133,32 +113,32 @@
             - rke2-servicelb
         mode: '0600'
 
-    - name: 15. Download and execute RKE2 installer
+    - name: 12. Download and execute RKE2 installer
       ansible.builtin.shell: |
         curl -sfL https://get.rke2.io | sh -
       args:
         creates: /usr/local/bin/rke2
 
-    - name: 16. Enable and start rke2-server
+    - name: 13. Enable and start rke2-server
       ansible.builtin.systemd:
         name: rke2-server
         state: started
         enabled: true
 
-    - name: 17. Symlink kubectl to global path
+    - name: 14. Symlink kubectl to global path
       ansible.builtin.file:
         src: /var/lib/rancher/rke2/bin/kubectl
         dest: /usr/local/bin/kubectl
         state: link
 
-    - name: 18. Create .kube directory for admin user
+    - name: 15. Create .kube directory for admin user
       ansible.builtin.file:
         path: "/home/{{ admin_user }}/.kube"
         state: directory
         mode: '0755'
         owner: "{{ admin_user }}"
 
-    - name: 19. Copy cluster kubeconfig to local user
+    - name: 16. Copy cluster kubeconfig to local user
       ansible.builtin.copy:
         src: /etc/rancher/rke2/rke2.yaml
         dest: "/home/{{ admin_user }}/.kube/config"
@@ -166,7 +146,7 @@
         mode: '0600'
         owner: "{{ admin_user }}"
 
-    - name: 20. Add RKE2 binaries to user PATH
+    - name: 17. Add RKE2 binaries to user PATH
       ansible.builtin.lineinfile:
         path: "/home/{{ admin_user }}/.bashrc"
         line: "export PATH=$PATH:/var/lib/rancher/rke2/bin"
@@ -174,7 +154,7 @@
         mode: '0644'
         owner: "{{ admin_user }}"
 
-    - name: 21. Install Latest Helm
+    - name: 18. Install Latest Helm
       ansible.builtin.shell: |
         curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
       args:
@@ -191,6 +171,23 @@
     admin_user: "{{ ansible_user }}"
 
   tasks:
+    - name: 19. Install LVM packages for OpenEBS
+      ansible.builtin.apt:
+        name:
+          - lvm2             # Required for OpenEBS LocalPV
+          - xfsprogs         # Required for formatting pod volumes
+        state: present
+
+    - name: 20. Check if lvmvg Volume Group already exists
+      ansible.builtin.command: vgs lvmvg
+      register: vg_check
+      failed_when: false
+      changed_when: false
+
+    - name: 21. Create LVM Volume Group (lvmvg) on /dev/vdb
+      ansible.builtin.command: vgcreate lvmvg /dev/vdb
+      when: vg_check.rc != 0 
+
     - name: 22. Write RKE2 worker configuration
       ansible.builtin.copy:
         dest: /etc/rancher/rke2/config.yaml
