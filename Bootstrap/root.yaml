@@ -23,22 +23,22 @@ spec:
             path: Apps/Argocd
           - app: openebs
             path: Apps/Openebs
-          #- app: authentik
-          #  path: Apps/Authentik
+          - app: authentik
+            path: Apps/Authentik
           #- app:  grafana
           #  path: Apps/Grafana
           - app:  garage
             path: Apps/Garage
-          #- app: loki
-          #  path: Apps/Loki
-          #- app: tempo
-          #  path: Apps/Tempo 
-          #- app: pyroscope
-          #  path: Apps/Pyroscope
+          - app: loki
+            path: Apps/Loki
+          - app: tempo
+            path: Apps/Tempo 
+          - app: pyroscope
+            path: Apps/Pyroscope
           - app: tetragon
             path: Apps/Tetragon
-          #- app: mimir
-          #  path: Apps/Mimir
+          - app: mimir
+            path: Apps/Mimir
           #- app: alloy
           #  path: Apps/Alloy
           - app: keda
