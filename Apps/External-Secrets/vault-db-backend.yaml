@@ -3,17 +3,14 @@ kind: ClusterSecretStore
 metadata:
   name: vault-db-backend
 spec:
-  conditions:
-    - namespaces:
-        - ecommerce
   provider:
     vault:
-      server: "http://vault.vault.svc:8200"
+      server: http://vault.vault.svc:8200
       version: "v1"
       auth:
         kubernetes:
-          mountPath: "kubernetes"
-          role: "eso-ecommerce-role"
+          mountPath: kubernetes
+          role: eso-role
           serviceAccountRef:
-            name: "external-secrets"
-            namespace: "external-secrets"
+            name: external-secrets
+            namespace: external-secrets
