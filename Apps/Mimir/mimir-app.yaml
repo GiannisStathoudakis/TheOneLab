@@ -26,32 +26,25 @@ spec:
           enabled: false
         alertmanager:
           enabled: false
+        ruler:
+          enabled: false
 
         mimir:
           structuredConfig:
+            ruler: null
+            ruler_storage: null
             ingest_storage:
               enabled: false
             ingester:
               push_grpc_method_enabled: true
               ring:
                 replication_factor: 1
-            ruler:
-              alertmanager_url: ""
             blocks_storage:
               backend: s3
               s3:
                 endpoint: garage.garage.svc.cluster.local:3900
                 region: garage
                 bucket_name: mimir-blocks
-                access_key_id: ${AWS_ACCESS_KEY_ID}
-                secret_access_key: ${AWS_SECRET_ACCESS_KEY}
-                insecure: true
-            ruler_storage:
-              backend: s3
-              s3:
-                endpoint: garage.garage.svc.cluster.local:3900
-                region: garage
-                bucket_name: mimir-ruler
                 access_key_id: ${AWS_ACCESS_KEY_ID}
                 secret_access_key: ${AWS_SECRET_ACCESS_KEY}
                 insecure: true
@@ -130,16 +123,6 @@ spec:
               cpu: 300m
               memory: 512Mi
 
-        ruler:
-          replicas: 1
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              cpu: 500m
-              memory: 768Mi
-
         overrides_exporter:
           replicas: 1
           resources:
@@ -153,7 +136,7 @@ spec:
         chunks-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 512 # Overriding the 8192MB default
+          allocatedMemory: 512
           resources:
             requests:
               cpu: 50m
@@ -165,7 +148,7 @@ spec:
         index-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 512 # Overriding the 2048MB default
+          allocatedMemory: 512
           resources:
             requests:
               cpu: 50m
@@ -177,7 +160,7 @@ spec:
         metadata-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 256 # Overriding the 512MB default
+          allocatedMemory: 256
           resources:
             requests:
               cpu: 50m
@@ -189,7 +172,7 @@ spec:
         results-cache:
           enabled: true
           replicas: 1
-          allocatedMemory: 256 # Overriding the 512MB default
+          allocatedMemory: 256
           resources:
             requests:
               cpu: 50m
