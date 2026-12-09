@@ -65,6 +65,7 @@ vault write auth/kubernetes/role/eso-role \
     bound_service_account_names=external-secrets \
     bound_service_account_namespaces=external-secrets \
     policies=eso-policy \
+    token_type=batch \
     ttl=24h >/dev/null
 
 vault kv put secret/cloudflare api-token="$CLOUDFLARE_TOKEN" >/dev/null
