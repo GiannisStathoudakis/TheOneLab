@@ -11,7 +11,7 @@ spec:
   oidc:
     provider:
       issuer: "https://authentik.kublab.org/application/o/envoy-gateway/"
-    clientID: "WQdGwEafDJMHx2X7azaWk7exGf7h5gEhQ9GVCGCa"
+    clientID: "rDACoErU2mZr9EqRtawRoTkUXWynjxh9ilpiB6JJ"
     clientSecret:
       name: envoy-oidc-secret
     scopes:
@@ -34,7 +34,7 @@ spec:
   oidc:
     provider:
       issuer: "https://authentik.kublab.org/application/o/envoy-gateway/"
-    clientID: "WQdGwEafDJMHx2X7azaWk7exGf7h5gEhQ9GVCGCa"
+    clientID: "rDACoErU2mZr9EqRtawRoTkUXWynjxh9ilpiB6JJ"
     clientSecret:
       name: envoy-oidc-secret
     scopes:
