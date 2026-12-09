@@ -11,7 +11,7 @@ spec:
     targetRevision: v1.20.3
     helm:
       parameters:
-        - name: installCRDs
+        - name: crds.enabled
           value: "true"
   destination:
     server: https://kubernetes.default.svc
