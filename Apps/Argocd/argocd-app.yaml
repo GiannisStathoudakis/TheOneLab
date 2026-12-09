@@ -37,8 +37,6 @@ spec:
         server:
           extraArgs:
             - --insecure
-          config:
-            url: https://argocd.kublab.org
           
           ingress:
             enabled: false
