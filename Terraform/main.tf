@@ -1,13 +1,13 @@
 variable "master_pool_path" {
   description = "The absolute path on the host for the master KVM storage pool"
   type        = string
-  default     = "/mnt/s/kvm_master"
+  default     = "/mnt/h/kvm_master"
 }
 
 variable "worker_pool_path" {
   description = "The absolute path on the host for the worker KVM storage pool"
   type        = string
-  default     = "/mnt/h/kvm_worker"
+  default     = "/mnt/s/kvm_worker"
 }
 
 variable "ssh_public_key_path" {
@@ -101,9 +101,9 @@ resource "libvirt_volume" "master_disk" {
   size           = 25 * 1024 * 1024 * 1024 # 25 GB
 }
 
-resource "libvirt_volume" "master_openebs_disk" {
-  name   = "master-openebs-disk.qcow2"
-  pool   = libvirt_pool.master_pool.name
+resource "libvirt_volume" "worker_openebs_disk" {
+  name   = "worker-openebs-disk.qcow2"
+  pool   = libvirt_pool.worker_pool.name
   size   = 70 * 1024 * 1024 * 1024 # 70 GB
   format = "qcow2"
 }
@@ -163,11 +163,6 @@ resource "libvirt_domain" "k8s_master" {
     volume_id = libvirt_volume.master_disk.id
   }
 
-  # Secondary Disk
-  disk {
-    volume_id = libvirt_volume.master_openebs_disk.id
-  }
-
   console {
     type        = "pty"
     target_port = "0"
@@ -197,6 +192,11 @@ resource "libvirt_domain" "k8s_worker" {
   # Primary Disk
   disk {
     volume_id = libvirt_volume.worker_disk.id
+  }
+
+  # Secondary Disk
+  disk {
+    volume_id = libvirt_volume.worker_openebs_disk.id
   }
 
   console {
