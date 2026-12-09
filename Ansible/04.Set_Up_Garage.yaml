@@ -24,7 +24,6 @@
       ansible.builtin.command: >
         kubectl exec -n garage garage-0 -- ./garage layout assign {{ garage_node_id.stdout }} --zone dc1 --capacity 20G
       register: layout_assign
-      changed_when: "'Assigning' in layout_assign.stdout"
       when: "garage_node_id.stdout not in garage_layout.stdout"
 
     - name: 03. Apply the storage layout
@@ -34,7 +33,7 @@
       until: layout_apply.rc == 0
       retries: 5
       delay: 5
-      when: layout_assign.changed
+      when: "layout_assign.changed or ('STAGED ROLE CHANGES' in garage_layout.stdout)"
 
     - name: 04a. Gather list of existing S3 Buckets
       ansible.builtin.command: "kubectl exec -n garage garage-0 -- ./garage bucket list"
