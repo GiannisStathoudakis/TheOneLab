@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-CLOUDFLARE_TOKEN="${1:-}"
+CLOUDFLARE_TOKEN="${CLOUDFLARE_TOKEN:-${1:-}}"
 if [ -z "$CLOUDFLARE_TOKEN" ]; then
     echo "Usage: $0 <cloudflare_api_token>" >&2
     exit 1

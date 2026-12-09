@@ -102,7 +102,7 @@
 
     - name: 11. Download and execute RKE2 installer
       ansible.builtin.shell: |
-        curl -sfL https://get.rke2.io | sh -
+        curl -sfL https://get.rke2.io | INSTALL_RKE2_VERSION="v1.35.11+rke2r1" sh -
       args:
         creates: /usr/local/bin/rke2
 
@@ -184,7 +184,8 @@
         mode: '0600'
 
     - name: 22. Download and execute RKE2 agent installer
-      ansible.builtin.shell: curl -sfL https://get.rke2.io | INSTALL_RKE2_TYPE="agent" sh -
+      ansible.builtin.shell: |
+        curl -sfL https://get.rke2.io | INSTALL_RKE2_TYPE="agent" INSTALL_RKE2_VERSION="v1.35.11+rke2r1" sh -
       args:
         creates: /usr/local/bin/rke2
 
