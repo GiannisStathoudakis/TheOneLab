@@ -25,8 +25,8 @@ spec:
             path: Apps/Openebs
           - app: authentik
             path: Apps/Authentik
-          #- app:  grafana
-          #  path: Apps/Grafana
+          - app:  grafana
+            path: Apps/Grafana
           - app:  garage
             path: Apps/Garage
           - app: loki
@@ -39,18 +39,18 @@ spec:
             path: Apps/Tetragon
           - app: mimir
             path: Apps/Mimir
-          #- app: alloy
-          #  path: Apps/Alloy
+          - app: alloy
+            path: Apps/Alloy
           - app: keda
             path: Apps/Keda
           - app: kyverno
             path: Apps/Kyverno
           #- app: renovate 
           #  path: Apps/Renovate
-          #- app: mysql 
-          #  path: Apps/MySQL
-          #- app: redpanda 
-          #  path: Apps/RedPanda
+          - app: mysql 
+            path: Apps/MySQL
+          - app: redpanda 
+            path: Apps/RedPanda
           #- app: kargo
           #  path: Apps/Kargo
           #- app: ecommerce-kargo
