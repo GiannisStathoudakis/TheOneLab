@@ -23,8 +23,8 @@ spec:
             path: Apps/Argocd
           - app: openebs
             path: Apps/Openebs
-          - app: authentik
-            path: Apps/Authentik
+          #- app: authentik
+          #  path: Apps/Authentik
           #- app:  grafana
           #  path: Apps/Grafana
           - app:  garage
