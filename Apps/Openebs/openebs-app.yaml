@@ -27,7 +27,7 @@ spec:
               
         lvm-localpv:
           nodeSelector:
-            node-role.kubernetes.io/control-plane: "true"
+            kubernetes.io/hostname: worker
 
         loki:
           enabled: false
