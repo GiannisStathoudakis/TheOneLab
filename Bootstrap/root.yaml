@@ -15,10 +15,10 @@ spec:
             path: Apps/External-Secrets
           - app: cilium
             path: Apps/Cilium
-          #- app: node-local
-          #  path: Apps/Node-Local
-          #- app: envoy
-          #  path: Apps/Envoy
+          - app: node-local
+            path: Apps/Node-Local
+          - app: envoy
+            path: Apps/Envoy
           #- app: argocd
           #  path: Apps/Argocd
           #- app: openebs
