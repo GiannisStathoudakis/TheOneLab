@@ -25,26 +25,6 @@ metadata:
   namespace: kube-system
 data:
   Corefile: |
-    cluster.local:53 {
-      errors
-      cache 30
-      reload
-      loop
-      bind 0.0.0.0
-      forward . {$RKE2_COREDNS_UPSTREAM_SERVICE_HOST}
-      prometheus :9253
-    }
-    
-    kublab.org:53 {
-      errors
-      cache 30
-      reload
-      loop
-      bind 0.0.0.0
-      forward . {$RKE2_COREDNS_UPSTREAM_SERVICE_HOST}
-      prometheus :9253
-    }
-
     .:53 {
       errors
       cache 30
