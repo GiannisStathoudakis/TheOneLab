@@ -6,7 +6,7 @@ metadata:
 spec:
   refreshInterval: "1h"
   secretStoreRef:
-    name: vault-cert-manager
+    name: vault-backend
     kind: ClusterSecretStore
   target:
     name: cloudflare-api-token-secret
