@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ecommerce-microservices
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - service: orders
+          - service: payment
+          - service: stock
+  template:
+    metadata:
+      name: 'ms-{{service}}'
+      annotations:
+        kargo.akuity.io/authorized-stage: 'ecommerce:{{service}}-prod'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/GiannisStathoudakis/springboot-kafka-streams-microservices-demo
+        targetRevision: master
+        path: chart
+        helm:
+          valueFiles:
+            - values.yaml
+            - values/{{service}}/values.yaml
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: ecommerce
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
