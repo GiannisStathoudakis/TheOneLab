@@ -7,7 +7,7 @@ spec:
   refreshInterval: "1h"
   secretStoreRef:
     name: vault-backend
-    kind: ClusterSecretStore
+    kind: SecretStore
   target:
     name: tempo-s3-credentials
   data:
