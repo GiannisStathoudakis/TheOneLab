@@ -29,8 +29,6 @@ spec:
             db: "false"
           - ns: mysql
             db: "false"
-          # - ns: cattle-system
-          #   db: "false"
   template:
     metadata:
       name: 'eso-store-{{ns}}'
