@@ -83,6 +83,9 @@ vault policy write eso-db-policy - << 'HCL'
 path "database/creds/*" {
   capabilities = ["read"]
 }
+path "auth/token/lookup-self" {
+  capabilities = ["read"]
+}
 HCL
 
 vault write auth/kubernetes/role/eso-db-role \
