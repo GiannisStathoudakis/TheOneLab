@@ -7,7 +7,7 @@ spec:
   refreshInterval: "1h"
   secretStoreRef:
     name: vault-backend
-    kind: ClusterSecretStore
+    kind: SecretStore
   target:
     name: kargo-github-creds
     template:
@@ -19,7 +19,7 @@ spec:
         username: "GiannisStathoudakis"
         password: "{{ .kargo_token }}"
   data:
-  - secretKey: kargo_token
-    remoteRef:
-      key: secret/Kargo
-      property: token
+    - secretKey: kargo_token
+      remoteRef:
+        key: ecommerce/kargo
+        property: token
