@@ -11,12 +11,12 @@ spec:
             db: "false"
           # - ns: mimir
           #   db: "false"
-          # - ns: tempo
-          #   db: "false"
-          # - ns: pyroscope
-          #   db: "false"
-          # - ns: argocd
-          #   db: "false"
+          - ns: tempo
+            db: "false"
+          - ns: pyroscope
+            db: "false"
+          - ns: argocd
+            db: "false"
           # - ns: cert-manager
           #   db: "false"
           # - ns: envoy-gateway-system
