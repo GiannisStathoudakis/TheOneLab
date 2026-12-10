@@ -9,7 +9,7 @@ spec:
   refreshInterval: "1h"
   secretStoreRef:
     name: vault-backend
-    kind: ClusterSecretStore
+    kind: SecretStore
   target:
     name: renovate-token
   data:

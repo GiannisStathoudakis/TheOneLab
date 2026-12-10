@@ -9,20 +9,28 @@ spec:
         elements:
           - ns: loki
             db: "false"
-          # - ns: mimir
-          #   db: "false"
+          - ns: mimir
+            db: "false"
           - ns: tempo
             db: "false"
           - ns: pyroscope
             db: "false"
           - ns: argocd
             db: "false"
-          # - ns: cert-manager
-          #   db: "false"
+          - ns: cert-manager
+            db: "false"
           - ns: envoy-gateway-system
             db: "false"
           # - ns: ecommerce
           #   db: "true"
+          - ns: authentik
+            db: "false"
+          - ns: grafana
+            db: "false"
+          - ns: mysql
+            db: "false"
+          # - ns: cattle-system
+          #   db: "false"
   template:
     metadata:
       name: 'eso-store-{{ns}}'
