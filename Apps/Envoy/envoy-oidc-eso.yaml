@@ -1,8 +1,8 @@
-apiVersion: external-secrets.io/v1 
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: envoy-oidc-es
-  namespace: kube-system
+  namespace: envoy-gateway-system
 spec:
   refreshInterval: "1h"
   secretStoreRef:
@@ -11,25 +11,25 @@ spec:
   target:
     name: envoy-oidc-secret
   data:
-  - secretKey: client-secret
-    remoteRef:
-      key: secret/envoy-gateway
-      property: clientSecret
+    - secretKey: client-secret
+      remoteRef:
+        key: envoy-gateway-system/oidc
+        property: clientSecret
 ---
-apiVersion: external-secrets.io/v1 
-kind: ExternalSecret
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
 metadata:
-  name: envoy-oidc-es
-  namespace: pyroscope
+  name: allow-oidc-secret-read
+  namespace: envoy-gateway-system
 spec:
-  refreshInterval: "1h"
-  secretStoreRef:
-    name: vault-backend
-    kind: SecretStore
-  target:
-    name: envoy-oidc-secret
-  data:
-  - secretKey: client-secret
-    remoteRef:
-      key: secret/envoy-gateway
-      property: clientSecret
+  from:
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: kube-system
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: pyroscope
+  to:
+    - group: ""
+      kind: Secret
+      name: envoy-oidc-secret

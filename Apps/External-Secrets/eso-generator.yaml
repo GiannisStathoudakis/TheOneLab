@@ -21,8 +21,8 @@ spec:
             db: "false"
           - ns: envoy-gateway-system
             db: "false"
-          # - ns: ecommerce
-          #   db: "true"
+          - ns: ecommerce
+            db: "true"
           - ns: authentik
             db: "false"
           - ns: grafana
