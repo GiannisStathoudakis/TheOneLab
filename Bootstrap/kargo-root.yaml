@@ -37,6 +37,7 @@ spec:
         managedNamespaceMetadata:
           labels:
             kargo.akuity.io/project: "true"
+            gateway-access: "true"
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
