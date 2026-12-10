@@ -1,6 +1,6 @@
 The lab utilizes a custom fork ([springboot-kafka-streams-microservices-demo](https://github.com/GiannisStathoudakis/springboot-kafka-streams-microservices-demo)) of [ZaTribune's Spring Boot Kafka Streams Demo](https://github.com/ZaTribune/springboot-kafka-streams-microservices-demo), which has been heavily modified and adapted to be natively compatible with this GitOps infrastructure project. 
 
-It acts as a comprehensive e-commerce microservices application featuring multiple Java Spring Boot services, MySQL database integration (utilizing Vault's dynamic credentials), and real-time event-driven streams powered by Redpanda.
+It acts as a comprehensive e-commerce microservices application featuring multiple Java Spring Boot services, logical database-per-service MySQL isolation (utilizing Vault's dynamic credentials), and real-time event-driven streams powered by Redpanda.
 
 
 ## System Architecture
@@ -14,7 +14,7 @@ flowchart LR
     end
 
     subgraph Edge["Ingress & Auth"]
-        Users(["Users"]) --> Envoy["Envoy Gateway <br/>API"]
+        Users(["Users"]) --> Envoy["Envoy Gateway API<br/>PQ TLS 1.3"]
         Envoy -. OIDC .-> Authentik["Authentik"]
     end
 
@@ -73,8 +73,8 @@ flowchart LR
 
 | Component | Role |
 | :--- | :--- |
-| **Cilium** | CNI, Load Balancer, Hubble Observability, East-West routing (eBPF Kube-Proxy replacement) |
-| **Envoy Gateway** | North-South Traffic Management (Kubernetes Gateway API) |
+| **Cilium** | CNI, Load Balancer, Hubble Observability, East-West routing (eBPF Kube-Proxy replacement), **WireGuard** transparent node-to-node encryption, and **eBPF Host Firewall** policies. |
+| **Envoy Gateway** | North-South Traffic Management (Kubernetes Gateway API) with **Post-Quantum TLS (`X25519MLKEM768`)**, strict **TLS 1.3** enforcement, security headers, and namespace-scoped route attachment (`allowedRoutes` selector) to prevent route hijacking. |
 | **OpenEBS (LVM)** | High-performance local persistent block storage (LVM LocalPV CSI) |
 | **Garage** | Lightweight, S3-compatible object storage (Mimir, Loki, Tempo & Pyroscope backend) |
 | **NodeLocal DNSCache (eBPF)** | Caches queries locally to eliminate CoreDNS latency. Uses **Cilium Local Redirect Policies (LRP)** for stateless, iptables-free traffic interception. |
@@ -84,24 +84,24 @@ flowchart LR
 | Component | Role |
 | :--- | :--- |
 | **ArgoCD** | GitOps Continuous Delivery (CD) engine |
-| **Kargo** | GitOps Continuous Promotion & Lifecycle Orchestrator |
+| **Kargo** | GitOps Continuous Promotion & Lifecycle Orchestrator, templated via a reusable Helm chart (`Charts/kargo-pipeline`) with shared `PromotionTask`s and per-project values. |
 | **Rancher** | Centralized Kubernetes management and cluster dashboard |
 | **KEDA** | Kubernetes Event-driven Autoscaling. Dynamically scales microservice workloads (HPA) based on custom Prometheus (Mimir) telemetry queries. |
-| **Vault** | Centralized Secret & PKI Management (Dynamic, ephemeral database credentials) |
-| **External Secrets (ESO)** | Syncs Vault secrets directly into Kubernetes-native secrets |
-| **Cert-Manager & Let's Encrypt** | Automated public TLS/SSL certificate provisioning |
+| **Vault** | Centralized Secret Management providing **dynamic, ephemeral database credentials** with least-privilege, per-service roles and policies. |
+| **External Secrets (ESO)** | Namespace-scoped `SecretStore`s syncing isolated Vault secrets directly into Kubernetes-native secrets (zero cross-namespace secret leakage). |
+| **Cert-Manager & Let's Encrypt** | Automated public TLS certificate provisioning (ECDSA P-256) |
 | **Authentik** | Centralized Identity Provider (OIDC / SSO) |
 | **Kyverno** | Kubernetes Policy Engine and Admission Controller |
 | **Tetragon** | eBPF-based security observability and runtime enforcement |
 | **Renovate** | Automated dependency and Helm chart version updates |
-| **Network Policies & PSA** | Zero-Trust ingress/egress firewalls and Pod Security Admission enforcement |
+| **Network Policies & PSA** | Zero-Trust ingress/egress firewalls and Pod Security Admission enforcement *(see [`Policies/`](Policies/))* |
 
 ### Data & Messaging Middleware
 
 | Component | Role |
 | :--- | :--- |
 | **Redpanda** | High-performance, C++ Kafka-compatible event streaming platform. Acts as the primary message broker for microservices **AND** serves as a resilient streaming buffer for high-throughput distributed trace ingestion (Tempo 3.x). |
-| **MySQL** | Relational database storage layer for microservice state and order persistence |
+| **MySQL** | Relational database storage layer enforcing **logical database-per-service isolation** (`orders_db`, `payment_db`, `stock_db`), each accessed via unique Vault-generated dynamic credentials. |
 
 ### Observability Stack
 
