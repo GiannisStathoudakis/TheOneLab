@@ -85,7 +85,6 @@ flowchart LR
 | :--- | :--- |
 | **ArgoCD** | GitOps Continuous Delivery (CD) engine |
 | **Kargo** | GitOps Continuous Promotion & Lifecycle Orchestrator, templated via a reusable Helm chart (`Charts/kargo-pipeline`) with shared `PromotionTask`s and per-project values. |
-| **Rancher** | Centralized Kubernetes management and cluster dashboard |
 | **KEDA** | Kubernetes Event-driven Autoscaling. Dynamically scales microservice workloads (HPA) based on custom Prometheus (Mimir) telemetry queries. |
 | **Vault** | Centralized Secret Management providing **dynamic, ephemeral database credentials** with least-privilege, per-service roles and policies. |
 | **External Secrets (ESO)** | Namespace-scoped `SecretStore`s syncing isolated Vault secrets directly into Kubernetes-native secrets (zero cross-namespace secret leakage). |
