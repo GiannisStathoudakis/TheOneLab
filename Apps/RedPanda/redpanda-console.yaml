@@ -33,6 +33,3 @@ spec:
     automated:
       prune: true
       selfHeal: true
-    managedNamespaceMetadata:
-      labels:
-        gateway-access: "true"

@@ -8,7 +8,11 @@ spec:
   issuerRef:
     name: letsencrypt-prod
     kind: ClusterIssuer
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
   commonName: "*.kublab.org"
   dnsNames:
-  - "*.kublab.org"
-  - "kublab.org"
+    - "*.kublab.org"
+    - "kublab.org"
