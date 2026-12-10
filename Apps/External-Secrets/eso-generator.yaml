@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: eso-secret-stores
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - ns: loki
+            db: "false"
+          # - ns: mimir
+          #   db: "false"
+          # - ns: tempo
+          #   db: "false"
+          # - ns: pyroscope
+          #   db: "false"
+          # - ns: argocd
+          #   db: "false"
+          # - ns: cert-manager
+          #   db: "false"
+          # - ns: envoy-gateway-system
+          #   db: "false"
+          # - ns: ecommerce
+          #   db: "true"
+  template:
+    metadata:
+      name: 'eso-store-{{ns}}'
+    spec:
+      project: default
+      source:
+        repoURL: git@github.com:GiannisStathoudakis/TheOneLab.git
+        targetRevision: HEAD
+        path: Charts/eso-store
+        helm:
+          parameters:
+            - name: enableDbStore
+              value: '{{db}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ns}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

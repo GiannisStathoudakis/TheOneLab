@@ -1,0 +1,5 @@
+apiVersion: v2
+name: eso-store
+description: Namespace-scoped ServiceAccount and Vault SecretStore for ESO
+type: application
+version: 0.1.0
