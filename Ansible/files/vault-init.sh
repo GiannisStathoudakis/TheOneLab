@@ -90,7 +90,9 @@ vault write auth/kubernetes/role/eso-db-role \
     bound_service_account_namespaces=ecommerce \
     policies=eso-db-policy \
     token_type=service \
-    ttl=1h >/dev/null
+    token_no_default_policy=true \
+    token_ttl=14h \
+    token_max_ttl=14h >/dev/null
 
 # Store Cloudflare token under cert-manager namespace path
 vault kv put secret/cert-manager/cloudflare api-token="$CLOUDFLARE_TOKEN" >/dev/null
