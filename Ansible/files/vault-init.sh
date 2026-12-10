@@ -47,26 +47,51 @@ vault auth list | grep -q "^kubernetes/" || vault auth enable kubernetes
 vault write auth/kubernetes/config \
     kubernetes_host="https://kubernetes.default.svc:443" >/dev/null
 
-# Configure ESO policy and role
-echo "Configuring ESO Policies..."
-vault policy write eso-policy - << 'HCL'
-path "secret/data/*" {
+# Get Kubernetes auth mount accessor for templated policies
+K8S_ACCESSOR=$(vault auth list | awk '$1 == "kubernetes/" {print $3}')
+if [ -z "$K8S_ACCESSOR" ]; then
+    echo "Failed to resolve kubernetes auth mount accessor." >&2
+    exit 1
+fi
+
+# 1. Namespace-isolated KV policy & role
+echo "Configuring ESO Namespace-Isolated Policies..."
+vault policy write eso-ns-policy - << HCL
+path "secret/data/{{identity.entity.aliases.${K8S_ACCESSOR}.metadata.service_account_namespace}}" {
   capabilities = ["read"]
 }
-path "secret/metadata/*" {
+path "secret/data/{{identity.entity.aliases.${K8S_ACCESSOR}.metadata.service_account_namespace}}/*" {
+  capabilities = ["read"]
+}
+path "secret/metadata/{{identity.entity.aliases.${K8S_ACCESSOR}.metadata.service_account_namespace}}" {
   capabilities = ["read", "list"]
 }
+path "secret/metadata/{{identity.entity.aliases.${K8S_ACCESSOR}.metadata.service_account_namespace}}/*" {
+  capabilities = ["read", "list"]
+}
+HCL
+
+vault write auth/kubernetes/role/eso-ns-role \
+    bound_service_account_names=eso-sa \
+    bound_service_account_namespaces="*" \
+    policies=eso-ns-policy \
+    token_type=service \
+    ttl=1h >/dev/null
+
+# 2. Separate DB role ONLY for ecommerce dynamic MySQL credentials
+vault policy write eso-db-policy - << 'HCL'
 path "database/creds/*" {
   capabilities = ["read"]
 }
 HCL
 
-vault write auth/kubernetes/role/eso-role \
-    bound_service_account_names=external-secrets \
-    bound_service_account_namespaces=external-secrets \
-    policies=eso-policy \
-    token_type=batch \
-    ttl=24h >/dev/null
+vault write auth/kubernetes/role/eso-db-role \
+    bound_service_account_names=eso-sa \
+    bound_service_account_namespaces=ecommerce \
+    policies=eso-db-policy \
+    token_type=service \
+    ttl=1h >/dev/null
 
-vault kv put secret/cloudflare api-token="$CLOUDFLARE_TOKEN" >/dev/null
+# Store Cloudflare token under cert-manager namespace path
+vault kv put secret/cert-manager/cloudflare api-token="$CLOUDFLARE_TOKEN" >/dev/null
 echo "Vault bootstrap complete."
