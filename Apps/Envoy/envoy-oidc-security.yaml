@@ -45,3 +45,27 @@ spec:
       - "profile"
       - "groups"
       - "offline_access"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: redpanda-auth-policy
+  namespace: redpanda
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: redpanda-route
+  oidc:
+    provider:
+      issuer: "https://authentik.kublab.org/application/o/envoy-gateway/"
+    clientID: "rDACoErU2mZr9EqRtawRoTkUXWynjxh9ilpiB6JJ"
+    clientSecret:
+      name: envoy-oidc-secret
+      namespace: envoy-gateway-system
+    scopes:
+      - "openid"
+      - "email"
+      - "profile"
+      - "groups"
+      - "offline_access"

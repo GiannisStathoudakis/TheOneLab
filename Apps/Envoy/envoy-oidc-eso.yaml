@@ -29,6 +29,9 @@ spec:
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy
       namespace: pyroscope
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: redpanda
   to:
     - group: ""
       kind: Secret
