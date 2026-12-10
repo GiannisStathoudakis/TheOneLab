@@ -21,7 +21,7 @@ spec:
             path: ./workspace
     - uses: yaml-update
       config:
-        path: ./workspace/chart/values/{{ "${{ vars.service }}" }}/values.yaml
+        path: ./workspace/{{ .Values.git.valuesPathPrefix }}/{{ "${{ vars.service }}" }}/values.yaml
         updates:
           - key: tag
             value: {{ "${{ imageFrom(vars.imageRepo).Tag }}" }}

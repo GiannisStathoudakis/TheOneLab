@@ -1,0 +1,10 @@
+project: ecommerce
+
+git:
+  repoURL: "https://github.com/GiannisStathoudakis/springboot-kafka-streams-microservices-demo"
+  vaultKey: "ecommerce/kargo"
+
+services:
+  - orders
+  - payment
+  - stock

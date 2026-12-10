@@ -9,7 +9,7 @@ spec:
   interval: {{ $.Values.warehouse.interval }}
   subscriptions:
     - image:
-        repoURL: {{ printf "%s/ms-%s" $.Values.warehouse.imageRegistry . }}
+        repoURL: {{ printf "%s/%s%s" $.Values.warehouse.imageRegistry $.Values.servicePrefix . }}
         imageSelectionStrategy: NewestBuild
         allowTagsRegexes:
           - {{ $.Values.warehouse.allowTagsRegex | quote }}
@@ -32,9 +32,9 @@ spec:
         - name: service
           value: {{ . | quote }}
         - name: imageRepo
-          value: {{ printf "%s/ms-%s" $.Values.warehouse.imageRegistry . | quote }}
+          value: {{ printf "%s/%s%s" $.Values.warehouse.imageRegistry $.Values.servicePrefix . | quote }}
         - name: appName
-          value: {{ printf "ms-%s" . | quote }}
+          value: {{ printf "%s%s" $.Values.servicePrefix . | quote }}
       steps:
         - task:
             name: promote-helm-service
