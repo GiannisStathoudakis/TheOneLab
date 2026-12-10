@@ -44,5 +44,9 @@ spec:
               protocol: TCP
             - port: "4318"   #Alloy OTLP HTTP (hostNetwork)
               protocol: TCP
+            - port: "4244"   # Hubble Peer (gRPC)
+              protocol: TCP
+            - port: "8472"   # Cilium VXLAN Overlay
+              protocol: UDP 
 
 #2379 & 2380 if i have HA with Masters
