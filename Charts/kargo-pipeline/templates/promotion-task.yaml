@@ -1,0 +1,38 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: promote-helm-service
+  namespace: {{ .Values.project }}
+spec:
+  vars:
+    - name: repoURL
+      value: {{ .Values.git.repoURL | quote }}
+    - name: branch
+      value: {{ .Values.git.branch | quote }}
+    - name: service
+    - name: imageRepo
+    - name: appName
+  steps:
+    - uses: git-clone
+      config:
+        repoURL: {{ "${{ vars.repoURL }}" }}
+        checkout:
+          - branch: {{ "${{ vars.branch }}" }}
+            path: ./workspace
+    - uses: yaml-update
+      config:
+        path: ./workspace/chart/values/{{ "${{ vars.service }}" }}/values.yaml
+        updates:
+          - key: tag
+            value: {{ "${{ imageFrom(vars.imageRepo).Tag }}" }}
+    - uses: git-commit
+      config:
+        path: ./workspace
+        message: "chore({{ "${{ vars.service }}" }}): update image tag via Kargo"
+    - uses: git-push
+      config:
+        path: ./workspace
+    - uses: argocd-update
+      config:
+        apps:
+          - name: {{ "${{ vars.appName }}" }}

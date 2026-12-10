@@ -1,0 +1,25 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kargo-github-creds-eso
+  namespace: {{ .Values.project }}
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: {{ .Values.git.vaultSecretStore }}
+    kind: SecretStore
+  target:
+    name: kargo-github-creds
+    template:
+      metadata:
+        labels:
+          kargo.akuity.io/cred-type: git
+      data:
+        repoURL: {{ .Values.git.repoURL | quote }}
+        username: {{ .Values.git.username | quote }}
+        password: '{{ "{{ .kargo_token }}" }}'
+  data:
+    - secretKey: kargo_token
+      remoteRef:
+        key: {{ .Values.git.vaultKey }}
+        property: {{ .Values.git.vaultProperty }}

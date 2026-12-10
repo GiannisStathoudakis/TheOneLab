@@ -1,0 +1,19 @@
+project: ecommerce
+
+git:
+  repoURL: "https://github.com/GiannisStathoudakis/springboot-kafka-streams-microservices-demo"
+  branch: "master"
+  username: "GiannisStathoudakis"
+  vaultSecretStore: "vault-backend"
+  vaultKey: "ecommerce/kargo"
+  vaultProperty: "token"
+
+warehouse:
+  interval: "2m0s"
+  imageRegistry: "ghcr.io/giannisstathoudakis"
+  allowTagsRegex: "^[0-9a-f]{40}$"
+
+services:
+  - orders
+  - payment
+  - stock

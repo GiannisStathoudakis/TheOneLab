@@ -1,0 +1,41 @@
+{{- range .Values.services }}
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: {{ . }}-images
+  namespace: {{ $.Values.project }}
+spec:
+  interval: {{ $.Values.warehouse.interval }}
+  subscriptions:
+    - image:
+        repoURL: {{ printf "%s/ms-%s" $.Values.warehouse.imageRegistry . }}
+        imageSelectionStrategy: NewestBuild
+        allowTagsRegexes:
+          - {{ $.Values.warehouse.allowTagsRegex | quote }}
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: {{ . }}-prod
+  namespace: {{ $.Values.project }}
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: {{ . }}-images
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      vars:
+        - name: service
+          value: {{ . | quote }}
+        - name: imageRepo
+          value: {{ printf "%s/ms-%s" $.Values.warehouse.imageRegistry . | quote }}
+        - name: appName
+          value: {{ printf "ms-%s" . | quote }}
+      steps:
+        - task:
+            name: promote-helm-service
+{{- end }}

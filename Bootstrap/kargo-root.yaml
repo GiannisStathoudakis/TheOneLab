@@ -37,3 +37,25 @@ spec:
         managedNamespaceMetadata:
           labels:
             kargo.akuity.io/project: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargo-control
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "git@github.com:GiannisStathoudakis/TheOneLab.git"
+    targetRevision: HEAD
+    path: Charts/kargo-pipeline
+    helm:
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ecommerce
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
