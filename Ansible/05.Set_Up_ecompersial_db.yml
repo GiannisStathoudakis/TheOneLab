@@ -44,7 +44,8 @@
       ansible.builtin.shell: |
         kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
         export VAULT_TOKEN={{ root_token | quote }}
-        vault read -field=connection_details database/config/ecommerce-mysql 2>/dev/null | grep -q 'username:vault_admin'
+        CFG=$(vault read -field=connection_details database/config/ecommerce-mysql 2>/dev/null)
+        echo "$CFG" | grep -q 'username:vault_admin' && echo "$CFG" | grep -q 'tls_ca:'
         EOF
       register: vault_admin_configured
       failed_when: false
@@ -83,15 +84,14 @@
           ansible.builtin.shell: |
             kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
             export VAULT_TOKEN={{ root_token | quote }}
-            cat << 'JSON' | vault write database/config/ecommerce-mysql -
-            {
-              "plugin_name": "mysql-database-plugin",
-              "allowed_roles": "ms-*-role",
-              "connection_url": "{{ '{{username}}:{{password}}' }}@tcp(mysql.mysql.svc.cluster.local:3306)/?multiStatements=true",
-              "username": "vault_admin",
-              "password": {{ vault_admin_temp_pass | to_json }}
-            }
-            JSON
+            vault write database/config/ecommerce-mysql \
+              plugin_name="mysql-database-plugin" \
+              allowed_roles="ms-*-role" \
+              connection_url="{{ '{{username}}:{{password}}' }}@tcp(mysql.mysql.svc.cluster.local:3306)/?multiStatements=true" \
+              username="vault_admin" \
+              password={{ vault_admin_temp_pass | quote }} \
+              tls_ca=@/vault/tls/ca.crt \
+              tls_server_name="mysql.mysql.svc.cluster.local"
             EOF
           changed_when: true
           no_log: true
