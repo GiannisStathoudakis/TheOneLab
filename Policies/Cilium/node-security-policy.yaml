@@ -7,7 +7,7 @@ spec:
     matchLabels:
       kubernetes.io/os: "linux"
   ingress:
-    #Allow ssh
+    # Allow SSH
     - fromCIDR:
         - "10.17.3.0/24"
       toPorts:
@@ -27,7 +27,6 @@ spec:
     - fromEntities:
         - "host"
         - "remote-node"
-        - "cluster"
       toPorts:
         - ports:
             - port: "6443"   #K8s API Server
@@ -49,4 +48,35 @@ spec:
             - port: "8472"   # Cilium VXLAN Overlay
               protocol: UDP 
 
-#2379 & 2380 if i have HA with Masters
+    # Pod-to-Host Traffic
+    - fromEntities:
+        - "cluster"
+      toPorts:
+        - ports:
+            - port: "6443"   # K8s API Server
+              protocol: TCP
+            - port: "4317"   # Alloy OTLP gRPC
+              protocol: TCP
+            - port: "4318"   # Alloy OTLP HTTP
+              protocol: TCP
+
+    # Scoped System Pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app: rke2-metrics-server
+      toPorts:
+        - ports:
+            - port: "10250"  # Kubelet metrics scrape
+              protocol: TCP
+
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: hubble-relay
+      toPorts:
+        - ports:
+            - port: "4244"   # Hubble Peer (gRPC)
+              protocol: TCP
+
+# 2379 & 2380 if i have HA with Masters
