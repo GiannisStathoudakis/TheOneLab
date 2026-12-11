@@ -44,3 +44,7 @@ spec:
   target:
     configMap:
       key: ca.crt
+    additionalFormats:
+      jks:
+        key: truststore.jks
+        password: changeit

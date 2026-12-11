@@ -1,0 +1,28 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mysql-tls
+  namespace: mysql
+spec:
+  secretName: mysql-tls
+  duration: 8760h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages:
+    - server auth
+  dnsNames:
+    - mysql
+    - mysql.mysql
+    - mysql.mysql.svc
+    - mysql.mysql.svc.cluster.local
+    - mysql-0.mysql
+    - mysql-0.mysql.mysql.svc.cluster.local
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+    - "::1"
+  issuerRef:
+    name: internal-ca-issuer
+    kind: ClusterIssuer
