@@ -1,5 +1,5 @@
 # NOTE: 'kubectl exec' is used here strictly for quick homelab S3 emulation via Garage.
-# In a production environment, managed object storage (e.g., AWS S3) is used instead, 
+# In a production environment, managed object storage (e.g., AWS S3) is used instead,
 # and buckets/keys are provisioned declaratively via Terraform or CRDs.
 
 ---
@@ -7,8 +7,8 @@
   vars_files:
     - files/cluster-keys.json
     - files/secrets.yml
-  
-  tasks: 
+
+  tasks:
     - name: 01. Extract Garage Node ID
       ansible.builtin.shell: |
         kubectl exec -n garage garage-0 -- ./garage status | grep -E '^[0-9a-f]{16}' | head -n 1 | awk '{print $1}'
@@ -82,14 +82,14 @@
       ansible.builtin.shell: |
         ACCESS_KEY=$(echo "$GARAGE_STDOUT" | grep 'Key ID:' | awk '{print $3}' | tr -d '\r\n')
         SECRET_KEY=$(echo "$GARAGE_STDOUT" | grep 'Secret key:' | awk '{print $3}' | tr -d '\r\n')
-        
-        kubectl exec -i -n vault vault-0 -- sh -s << EOF
+
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << EOF
         export VAULT_TOKEN='$VAULT_TOKEN'
         vault kv put secret/{{ item.item }} access-key="$ACCESS_KEY" secret-key="$SECRET_KEY"
         EOF
       environment:
         GARAGE_STDOUT: "{{ item.stdout | default('') }}"
-        VAULT_TOKEN: "{{ root_token }}" 
+        VAULT_TOKEN: "{{ root_token }}"
       loop: "{{ api_keys.results }}"
       when: item.changed and item.stdout is defined and 'Secret key' in item.stdout
       no_log: true

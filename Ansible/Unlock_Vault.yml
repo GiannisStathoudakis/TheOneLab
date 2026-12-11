@@ -6,7 +6,7 @@
   tasks:
     - name: 01. Unlock Vault
       ansible.builtin.shell: |
-        kubectl exec -i -n vault vault-0 -- sh -s << EOF
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << EOF
         vault operator unseal {{ item }}
         EOF
       loop: "{{ unseal_keys_b64[0:3] }}"

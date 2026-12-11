@@ -12,7 +12,7 @@
       block:
         - name: 01. Execute Vault setup script inside Pod via stdin
           ansible.builtin.shell: |
-            kubectl exec -i vault-0 -n vault -- sh -s << 'EOF'
+            kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
             export VAULT_TOKEN={{ vault_root_token | quote }}
             export CLOUDFLARE_TOKEN={{ cloudflare_api_token | quote }}
             {{ lookup('file', 'files/vault-init.sh') }}
@@ -25,7 +25,7 @@
       always:
         - name: 02. Read cluster-keys.json from Pod
           ansible.builtin.shell: |
-            kubectl exec vault-0 -n vault -- cat /tmp/cluster-keys.json
+            kubectl exec -n vault vault-0 -c vault -- cat /tmp/cluster-keys.json
           register: vault_keys_output
           failed_when: false
           no_log: true
@@ -41,5 +41,5 @@
 
         - name: 04. Clean up sensitive files from Pod
           ansible.builtin.shell: |
-            kubectl exec vault-0 -n vault -- rm -f /tmp/cluster-keys.json
+            kubectl exec -n vault vault-0 -c vault -- rm -f /tmp/cluster-keys.json
           failed_when: false

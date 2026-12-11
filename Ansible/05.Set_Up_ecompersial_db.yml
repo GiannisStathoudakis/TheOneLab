@@ -12,7 +12,7 @@
   tasks:
     - name: 01. Enable Database Secrets Engine in Vault
       ansible.builtin.shell: |
-        kubectl exec -i -n vault vault-0 -- sh -s << 'EOF'
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
         export VAULT_TOKEN={{ root_token | quote }}
         vault secrets list | grep -q "^database/" || vault secrets enable -path=database database
         EOF
@@ -21,7 +21,7 @@
 
     - name: 02. Fetch MySQL root password dynamically from Vault
       ansible.builtin.shell: |
-        kubectl exec -i -n vault vault-0 -- sh -s << 'EOF'
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
         export VAULT_TOKEN={{ root_token | quote }}
         vault kv get -field=admin-password secret/mysql
         EOF
@@ -42,7 +42,7 @@
 
     - name: 04. Check if Vault is already configured with dedicated vault_admin
       ansible.builtin.shell: |
-        kubectl exec -i -n vault vault-0 -- sh -s << 'EOF'
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
         export VAULT_TOKEN={{ root_token | quote }}
         vault read -field=connection_details database/config/ecommerce-mysql 2>/dev/null | grep -q 'username:vault_admin'
         EOF
@@ -81,7 +81,7 @@
 
         - name: 05c. Configure MySQL Connection Plugin in Vault using vault_admin
           ansible.builtin.shell: |
-            kubectl exec -i -n vault vault-0 -- sh -s << 'EOF'
+            kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
             export VAULT_TOKEN={{ root_token | quote }}
             cat << 'JSON' | vault write database/config/ecommerce-mysql -
             {
@@ -98,7 +98,7 @@
 
         - name: 05d. Immediately rotate vault_admin password so only Vault knows it
           ansible.builtin.shell: |
-            kubectl exec -i -n vault vault-0 -- sh -s << 'EOF'
+            kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
             export VAULT_TOKEN={{ root_token | quote }}
             vault write -f database/rotate-root/ecommerce-mysql
             EOF
@@ -118,7 +118,7 @@
 
     - name: 07. Create isolated Vault roles for microservices
       ansible.builtin.shell: |
-        kubectl exec -i -n vault vault-0 -- sh -s << 'EOF'
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
         export VAULT_TOKEN={{ root_token | quote }}
         cat << 'JSON' | vault write database/roles/{{ item.name }}-role -
         {
