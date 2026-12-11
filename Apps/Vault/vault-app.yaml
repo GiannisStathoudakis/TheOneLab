@@ -14,6 +14,7 @@ spec:
         global:
           tlsDisable: false
         server:
+          shareProcessNamespace: true
           resources:
             requests:
               cpu: 50m
@@ -31,6 +32,43 @@ spec:
             - name: vault-tls
               mountPath: /vault/tls
               readOnly: true
+
+          extraContainers:
+            - name: tls-reloader
+              image: hashicorp/vault:2.2.2
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  OLD=$(sha256sum /vault/tls/tls.crt)
+                  while true; do
+                    sleep 3600
+                    NEW=$(sha256sum /vault/tls/tls.crt)
+                    if [ "$NEW" != "$OLD" ]; then
+                      echo "TLS certificate changed, reloading Vault via SIGHUP..."
+                      kill -HUP $(pidof vault) && OLD="$NEW"
+                    fi
+                  done
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 100
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 5m
+                  memory: 8Mi
+                limits:
+                  cpu: 20m
+                  memory: 16Mi
+              volumeMounts:
+                - name: vault-tls
+                  mountPath: /vault/tls
+                  readOnly: true
+
           standalone:
             enabled: true
             config: |
