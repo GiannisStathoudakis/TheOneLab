@@ -15,7 +15,7 @@ spec:
           extraEnvFrom:
             - secretRef:
                 name: tempo-s3-credentials
-                
+
         traces:
           otlp:
             grpc:
@@ -23,18 +23,28 @@ spec:
             http:
               enabled: true
 
-        tempo:
-          retention: 168h
-          
-          storage:
-            trace:
-              backend: s3
-              s3:
-                bucket: tempo-traces
-                endpoint: garage.garage.svc.cluster.local:3900
-                region: garage
-                insecure: true
-                forcepathstyle: true
+        # -----------------------------------------------------------
+        # S3 STORAGE
+        # -----------------------------------------------------------
+        storage:
+          trace:
+            backend: s3
+            s3:
+              bucket: tempo-traces
+              endpoint: garage.garage.svc.cluster.local:3900
+              region: garage
+              insecure: true
+              forcepathstyle: true
+
+        # -----------------------------------------------------------
+        # ENERGOPOIISI SPAN-METRICS
+        # -----------------------------------------------------------
+        overrides:
+          defaults:
+            metrics_generator:
+              processors:
+                - service-graphs
+                - span-metrics
 
         # -----------------------------------------------------------
         # THE KAFKA/REDPANDA PIPELINE
@@ -114,6 +124,7 @@ spec:
             provider:
               compaction:
                 compaction:
+                  block_retention: 168h
                   max_block_bytes: 1073741824 # 1GB blocks
 
         backendWorker:
@@ -132,6 +143,7 @@ spec:
 
         metricsGenerator:
           enabled: true
+          kind: StatefulSet
           replicas: 1
           persistence:
             enabled: true
@@ -151,10 +163,11 @@ spec:
                   - "k8s.namespace.name"
             storage:
               path: "/var/tempo/wal"
-            remote_write:
-              - url: "http://mimir-distributor.mimir.svc.cluster.local:8080/api/v1/push"
-                headers:
-                  X-Scope-OrgID: "app"
+              remote_write_add_org_id_header: false
+              remote_write:
+                - url: "http://mimir-distributor.mimir.svc.cluster.local:8080/api/v1/push"
+                  headers:
+                    X-Scope-OrgID: "app"
 
         memcached:
           enabled: true
