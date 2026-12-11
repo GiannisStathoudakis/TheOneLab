@@ -3,6 +3,8 @@ kind: StatefulSet
 metadata:
   name: mysql
   namespace: mysql
+  annotations:
+    secret.reloader.stakater.com/reload: "mysql-tls"
 spec:
   selector:
     matchLabels:
@@ -14,35 +16,50 @@ spec:
       labels:
         app: mysql
     spec:
+      securityContext:
+        fsGroup: 999
       containers:
-      - name: mysql
-        image: mysql:8.0
-        env:
-        - name: MYSQL_ROOT_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: mysql-admin-credentials
-              key: admin-password
-        - name: MYSQL_DATABASE
-          value: "ecommerce"
-        
-        args:
-        - "--character-set-server=utf8mb4"
-        - "--collation-server=utf8mb4_unicode_ci"
-        - "--sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+        - name: mysql
+          image: mysql:8.0
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-admin-credentials
+                  key: admin-password
+            - name: MYSQL_DATABASE
+              value: "ecommerce"
 
-        ports:
-        - containerPort: 3306
-          name: mysql
-        volumeMounts:
-        - name: mysql-persistent-storage
-          mountPath: /var/lib/mysql
+          args:
+            - "--character-set-server=utf8mb4"
+            - "--collation-server=utf8mb4_unicode_ci"
+            - "--sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+            - "--ssl-ca=/etc/mysql/tls/ca.crt"
+            - "--ssl-cert=/etc/mysql/tls/tls.crt"
+            - "--ssl-key=/etc/mysql/tls/tls.key"
+            - "--tls-version=TLSv1.2,TLSv1.3"
+            - "--require-secure-transport=ON"
+
+          ports:
+            - containerPort: 3306
+              name: mysql
+          volumeMounts:
+            - name: mysql-persistent-storage
+              mountPath: /var/lib/mysql
+            - name: mysql-tls
+              mountPath: /etc/mysql/tls
+              readOnly: true
+      volumes:
+        - name: mysql-tls
+          secret:
+            secretName: mysql-tls
+            defaultMode: 0440
   volumeClaimTemplates:
-  - metadata:
-      name: mysql-persistent-storage
-    spec:
-      accessModes: [ "ReadWriteOnce" ]
-      storageClassName: openebs-lvm
-      resources:
-        requests:
-          storage: 5Gi
+    - metadata:
+        name: mysql-persistent-storage
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        storageClassName: openebs-lvm
+        resources:
+          requests:
+            storage: 5Gi
