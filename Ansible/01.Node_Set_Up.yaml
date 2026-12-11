@@ -10,7 +10,6 @@
 
   tasks:
     - name: 01. Install updates for Ubuntu
-      tags: always
       ansible.builtin.apt:
         upgrade: dist
         update_cache: yes
