@@ -32,36 +32,6 @@ spec:
   ca:
     secretName: internal-ca-secret
 ---
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: vault-tls
-  namespace: vault
-spec:
-  secretName: vault-tls
-  duration: 8760h
-  renewBefore: 720h
-  privateKey:
-    algorithm: ECDSA
-    size: 256
-  usages:
-    - server auth
-    - client auth
-  dnsNames:
-    - vault
-    - vault.vault
-    - vault.vault.svc
-    - vault.vault.svc.cluster.local
-    - "*.vault-internal"
-    - "*.vault-internal.vault.svc.cluster.local"
-    - localhost
-  ipAddresses:
-    - 127.0.0.1
-    - "::1"
-  issuerRef:
-    name: internal-ca-issuer
-    kind: ClusterIssuer
----
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:
