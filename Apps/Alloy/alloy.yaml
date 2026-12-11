@@ -11,6 +11,27 @@ spec:
     targetRevision: 1.13.0
     helm:
       values: |
+        global:
+          podSecurityContext:
+            fsGroup: 473
+
+        rbac:
+          create: true
+          rules:
+            - apiGroups: [""]
+              resources: ["pods", "pods/log", "namespaces", "services"]
+              verbs: ["get", "list", "watch"]
+            - apiGroups: ["discovery.k8s.io"]
+              resources: ["endpointslices"]
+              verbs: ["get", "list", "watch"]
+            - apiGroups: ["apps"]
+              resources: ["replicasets"]
+              verbs: ["get", "list", "watch"]
+          clusterRules:
+            - apiGroups: [""]
+              resources: ["nodes", "nodes/metrics", "nodes/proxy"]
+              verbs: ["get", "list", "watch"]
+
         controller:
           type: daemonset
           hostPID: false
@@ -19,6 +40,9 @@ spec:
 
           volumes:
             extra:
+              - name: alloy-wal
+                emptyDir:
+                  sizeLimit: 512Mi
               - name: tetragon-logs
                 hostPath:
                   path: /var/run/cilium/tetragon
@@ -34,7 +58,8 @@ spec:
 
         alloy:
           stabilityLevel: generally-available
-          
+          storagePath: /var/lib/alloy
+
           clustering:
             enabled: false
 
@@ -73,18 +98,10 @@ spec:
             capabilities:
               drop: ["ALL"]
 
-          rbac:
-            create: true
-          clusterRules:
-            - apiGroups: [""]
-              resources: ["nodes", "nodes/metrics", "nodes/proxy"]
-              verbs: ["get", "list", "watch"]
-            - apiGroups: [""]
-              resources: ["pods", "pods/log", "namespaces", "services", "endpoints"]
-              verbs: ["get", "list", "watch"]
-
           mounts:
             extra:
+              - name: alloy-wal
+                mountPath: /var/lib/alloy
               - name: tetragon-logs
                 mountPath: /var/log/tetragon
                 readOnly: true
@@ -382,21 +399,21 @@ spec:
               }
 
               // ==========================================
-              // 5. Prometheus Service Discovery (Endpoints)
+              // 5. Prometheus Service Discovery
               // ==========================================
-              discovery.kubernetes "endpoints" {
-                role = "endpoints"
+              discovery.kubernetes "endpointslices" {
+                role = "endpointslice"
               }
 
               discovery.relabel "annotated_endpoints" {
-                targets = discovery.kubernetes.endpoints.targets
+                targets = discovery.kubernetes.endpointslices.targets
                 rule {
                   source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_scrape"]
                   regex         = "true"
                   action        = "keep"
                 }
                 rule {
-                  source_labels = ["__meta_kubernetes_endpoint_node_name"]
+                  source_labels = ["__meta_kubernetes_endpointslice_endpoint_node_name"]
                   regex         = env("NODE_NAME")
                   action        = "keep"
                 }
