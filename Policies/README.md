@@ -1,14 +1,20 @@
-This directory defines the baseline security guardrails for the cluster, applying a **Defense in Depth** approach across the Host, Network, Admission, and Kernel Runtime layers rather than relying on a single perimeter.
+Security policies for the cluster, split by layer (host, network, admission, and runtime).
 
-## Architecture Structure
+## Structure
 
-- **`/Cilium`**:
-  - **Host Firewall (`node-security-policy.yaml` — `CiliumClusterwideNetworkPolicy`):** Replaces traditional OS-level firewalling (UFW, explicitly disabled during VM provisioning) with declarative, GitOps-managed eBPF host policies. Restricts node-level ingress on Linux hosts, isolating control-plane and internal cluster ports (`6443`, `9345`, `10250`, `4240`, Hubble peer `4244`, VXLAN overlay `8472`, WireGuard `51871`, and host-networked Alloy OTLP endpoints) to internal cluster/node entities while exposing only public HTTP/HTTPS (`80`/`443`) and management SSH from the trusted subnet.
-  - **Workload Zero-Trust Micro-segmentation (`ecommerce-zero-trust.yaml` — `CiliumNetworkPolicy`):** Enforces default-deny ingress and egress on the `ecommerce` namespace. Restricts inbound traffic on application ports (`8080`, `9091`) to Envoy Gateway and intra-namespace services, while blocking unauthorized outbound connections (C2 callbacks, data exfiltration). Whitelists only required internal dependencies (CoreDNS and NodeLocal DNSCache via Cilium LRP, MySQL, Redpanda, Grafana Alloy, Pyroscope, and intra-namespace services) alongside L7 DNS-aware (`toFQDNs`) HTTPS rules for approved external domains.
-  - **eBPF Runtime Enforcement (`Tetragon`):** Uses kernel-level `security_bprm_check` kprobes to enforce runtime execution controls:
-    - **`tetragon-block-memory-exec.yaml` (`TracingPolicyNamespaced`):** Targeted enforcement on the `ecommerce` namespace that terminates (`SIGKILL`) fileless execution from RAM (`/memfd:`) and writable temp directories (`/tmp/`, `/dev/shm/`).
-    - **`tetragon-block-enumeration.yaml` & `tetragon-block-suspicious-tools.yaml` (`TracingPolicyNamespaced`):** Targeted enforcement on the `loki` namespace that kills (`SIGKILL`) OS/network reconnaissance utilities (`whoami`, `id`, `ip`, `uname`, etc.), privilege escalation tools (`sudo`), package managers, and reverse-shell binaries (`nc`, `ncat`, `socat`), while keeping `curl`/`wget` in audit-only mode for init containers.
-- **`/Kubernetes`**:
-  - **Pod Security Standards & Resource Guardrails (`spring-apps-namespace.yaml`, `limit-resource.yaml`):** Enforces the `restricted` Pod Security Admission profile (blocking root execution, privilege escalation, and unsafe capabilities) alongside namespace `LimitRange` defaults on `ecommerce`.
-- **`/Kyverno`**:
-  - **Admission Control (`disallow-latest-tag.yaml` — `ClusterPolicy`):** Blocks mutable `:latest` container image tags at admission time to enforce immutable, version/SHA-pinned GitOps deployments.
+- **`/Cilium`**
+  - **Host Firewall (`node-security-policy.yaml`):** Replaces UFW (disabled during VM provisioning) with a `CiliumClusterwideNetworkPolicy` on Linux nodes.
+    - Exposes only `80`/`443` publicly and SSH (`22`) from the management subnet (`10.17.3.0/24`).
+    - Keeps control-plane and overlay ports (`9345`, `10250`, `4240`, `4244`, `8472`, `51871`) restricted to `host` and `remote-node`.
+    - Limits pod-to-host (`cluster`) traffic to the Kubernetes API (`6443`) and Alloy OTLP (`4317`/`4318`).
+    - Allows `rke2-metrics-server` (`10250`) and `hubble-relay` (`4244`) via scoped `fromEndpoints` rules.
+  - **Namespace Micro-segmentation (`ecommerce-zero-trust.yaml`):** Default-deny ingress and egress for `ecommerce`. Allows inbound `8080`/`9091` only from Envoy Gateway and within the namespace. Outbound is restricted to CoreDNS/NodeLocal DNSCache (via Cilium LRP), MySQL, Redpanda, Alloy, Pyroscope, intra-namespace services, and L7 `toFQDNs` HTTPS rules for approved external domains.
+  - **Runtime Policies (`Tetragon`):** Uses `security_bprm_check` kprobes via `TracingPolicyNamespaced`:
+    - `tetragon-block-memory-exec.yaml` (`ecommerce`): Kills (`SIGKILL`) execution from `/memfd:`, `/tmp/`, and `/dev/shm/`.
+    - `tetragon-block-enumeration.yaml` & `tetragon-block-suspicious-tools.yaml` (`loki`): Kills recon tools (`whoami`, `id`, `ip`, `uname`), `sudo`, package managers, and reverse-shell binaries (`nc`, `ncat`, `socat`). `curl` and `wget` stay in audit mode so init containers don't break.
+
+- **`/Kubernetes`**
+  - `spring-apps-namespace.yaml` & `limit-resource.yaml`: Enforces the `restricted` Pod Security Standard and sets default `LimitRange` values for `ecommerce`.
+
+- **`/Kyverno`**
+  - `disallow-latest-tag.yaml`: `ClusterPolicy` that rejects `:latest` image tags at admission.
