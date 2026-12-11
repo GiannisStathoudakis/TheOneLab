@@ -19,8 +19,8 @@ flowchart LR
     end
 
     subgraph Cluster["RKE2 Cluster (Cilium eBPF / WireGuard / NodeLocal DNS / Kyverno)"]
-        Vault["Vault"] --> ESO["ESO"] --> Apps["Spring Boot<br/>Distroless"]
-        Apps --> MySQL[("MySQL<br/>OpenEBS")]
+        Vault["Vault<br/>TLS Hot-Reload"] --> ESO["ESO"] --> Apps["Spring Boot<br/>Distroless"]
+        Apps -- TLS 1.3 --> MySQL[("MySQL<br/>OpenEBS")]
         Apps <--> RP["Redpanda<br/>Kafka API"]
     end
 
@@ -73,34 +73,34 @@ flowchart LR
 
 | Component | Role |
 | :--- | :--- |
-| **Cilium** | CNI, Load Balancer, Hubble Observability, East-West routing (eBPF Kube-Proxy replacement), **WireGuard** transparent node-to-node encryption, and **eBPF Host Firewall** policies. |
-| **Envoy Gateway** | North-South Traffic Management (Kubernetes Gateway API) with **Post-Quantum TLS (`X25519MLKEM768`)**, strict **TLS 1.3** enforcement, security headers, and namespace-scoped route attachment (`allowedRoutes` selector) to prevent route hijacking. |
-| **OpenEBS (LVM)** | High-performance local persistent block storage (LVM LocalPV CSI) |
-| **Garage** | Lightweight, S3-compatible object storage (Mimir, Loki, Tempo & Pyroscope backend) |
-| **NodeLocal DNSCache (eBPF)** | Caches queries locally to eliminate CoreDNS latency. Uses **Cilium Local Redirect Policies (LRP)** for stateless, iptables-free traffic interception. |
+| **Cilium** | eBPF CNI (kube-proxy replacement), Load Balancer, East-West routing, and network security enforcement. |
+| **Envoy Gateway** | North-South ingress controller based on Kubernetes Gateway API. |
+| **OpenEBS (LVM)** | Local persistent block storage (LVM LocalPV CSI). |
+| **Garage** | Lightweight, S3-compatible object storage (LGTM backend). |
+| **NodeLocal DNSCache (eBPF)** | Local DNS caching via Cilium Local Redirect Policies (LRP) for stateless, iptables-free interception. |
 
 ### GitOps, Management & Security
 
 | Component | Role |
 | :--- | :--- |
-| **ArgoCD** | GitOps Continuous Delivery (CD) engine |
-| **Kargo** | GitOps Continuous Promotion & Lifecycle Orchestrator, templated via a reusable Helm chart (`Charts/kargo-pipeline`) with shared `PromotionTask`s and per-project values. |
-| **KEDA** | Kubernetes Event-driven Autoscaling. Dynamically scales microservice workloads (HPA) based on custom Prometheus (Mimir) telemetry queries. |
-| **Vault** | Centralized Secret Management providing **dynamic, ephemeral database credentials** with least-privilege, per-service roles and policies. |
-| **External Secrets (ESO)** | Namespace-scoped `SecretStore`s syncing isolated Vault secrets directly into Kubernetes-native secrets (zero cross-namespace secret leakage). |
-| **Cert-Manager & Let's Encrypt** | Automated public TLS certificate provisioning (ECDSA P-256) |
-| **Authentik** | Centralized Identity Provider (OIDC / SSO) |
-| **Kyverno** | Kubernetes Policy Engine and Admission Controller |
-| **Tetragon** | eBPF-based security observability and runtime enforcement |
-| **Renovate** | Automated dependency and Helm chart version updates |
-| **Network Policies & PSA** | Zero-Trust ingress/egress firewalls and Pod Security Admission enforcement *(see [`Policies/`](Policies/))* |
+| **ArgoCD** | GitOps Continuous Delivery (CD) engine. |
+| **Kargo** | GitOps Continuous Promotion & Lifecycle Orchestrator via a reusable Helm chart (`Charts/kargo-pipeline`). |
+| **KEDA** | Event-driven autoscaling (HPA) powered by custom PromQL queries against Mimir. |
+| **Vault** | Centralized secrets management and dynamic database credential engine. |
+| **External Secrets (ESO)** | Syncs Vault secrets into Kubernetes-native secrets per namespace. |
+| **Cert-Manager & Trust-Manager** | Public TLS (Let's Encrypt), Internal PKI lifecycle, and cluster-wide CA/JKS distribution. |
+| **Authentik** | Centralized Identity Provider (OIDC / SSO). |
+| **Kyverno** | Kubernetes policy engine and admission controller. |
+| **Tetragon** | eBPF-based runtime security observability and enforcement. |
+| **Renovate** | Automated dependency and Helm chart version updates. |
+| **Network Policies & PSA** | Default-deny namespace isolation and Pod Security Admission *(see [`Policies/`](Policies/))*. |
 
 ### Data & Messaging Middleware
 
 | Component | Role |
 | :--- | :--- |
-| **Redpanda** | High-performance, C++ Kafka-compatible event streaming platform. Acts as the primary message broker for microservices **AND** serves as a resilient streaming buffer for high-throughput distributed trace ingestion (Tempo 3.x). |
-| **MySQL** | Relational database storage layer enforcing **logical database-per-service isolation** (`orders_db`, `payment_db`, `stock_db`), each accessed via unique Vault-generated dynamic credentials. |
+| **Redpanda** | Kafka-compatible event streaming platform serving both microservice messaging and Tempo 3.x's distributed trace WAL. |
+| **MySQL** | Relational database layer with logical database-per-service isolation (`orders_db`, `payment_db`, `stock_db`). |
 
 ### Observability Stack
 
@@ -131,5 +131,15 @@ To ensure secure, automated, and reproducible delivery, the microservices utiliz
 - **Post-Build Vulnerability Scanning:** Before distribution, **Trivy** scans container images for OS and library-level CVEs.
 - **Image Registry & Provenance:** Production-ready container images are pushed to the **GitHub Container Registry (GHCR)** alongside generated Software Bill of Materials (SBOMs).
 - **Helm Chart Delivery:** Application workloads are packaged into standardized **Helm Charts**, allowing declarative GitOps deployments seamlessly managed by ArgoCD and promoted by Kargo.
+
+## Security Architecture (Defense-in-Depth)
+
+Security is enforced across every layer of the stack rather than relying solely on perimeter controls:
+
+- **Edge & Transport Security:** North-South traffic is terminated at Envoy Gateway with strict **TLS 1.3** and **Post-Quantum Key Exchange (`X25519MLKEM768`)**, fronted by **Authentik OIDC** authentication and namespace-scoped route attachment (`allowedRoutes`).
+- **Network & Kernel Isolation:** **Cilium eBPF** enforces transparent **WireGuard** node-to-node encryption, **eBPF Host Firewall** rules, and default-deny Zero-Trust `CiliumNetworkPolicy` boundaries per namespace.
+- **Internal PKI & End-to-End Database TLS:** An automated internal CA (`cert-manager` + `trust-manager`) issues ECDSA P-256 certificates for Vault and MySQL. MySQL enforces `--require-secure-transport=ON` (TLS 1.3) with `sslMode=VERIFY_IDENTITY`, consuming Trust-Manager-generated JKS truststores inside shell-less Distroless Java containers.
+- **Zero Static Credentials:** Vault generates ephemeral, least-privilege MySQL credentials (14h TTL) over encrypted connections, synced via namespace-scoped **External Secrets (`SecretStore`)**, and hot-reloads its own TLS certs via `SIGHUP` without resealing.
+- **Runtime Hardening & eBPF IPS:** Application pods run as non-root **Distroless JRE** containers with `readOnlyRootFilesystem`, all Linux capabilities dropped, `automountServiceAccountToken: false`, and `-XX:+DisableAttachMechanism`. **Kyverno** enforces admission policies while **Tetragon** blocks fileless/memory execution (`SIGKILL`) at the kernel level, shipping security events to Loki with 1-year retention.
 
 > **Lab Scope Note:** Designed to run the full distributed microservices topology within a 2-node local cluster (32 GB RAM). Stateful workloads (MySQL, Garage, Redpanda, LGTM) run with `replicas: 1`, Kargo runs a single POC stage, and Redpanda is shared between app messaging and Tempo's WAL—all of which would be separated and scaled for high availability in production.
