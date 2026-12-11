@@ -20,16 +20,13 @@ spec:
         fsGroup: 999
       containers:
         - name: mysql
-          image: mysql:8.0
+          image: mysql:8.0.46
           env:
             - name: MYSQL_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: mysql-admin-credentials
                   key: admin-password
-            - name: MYSQL_DATABASE
-              value: "ecommerce"
-
           args:
             - "--character-set-server=utf8mb4"
             - "--collation-server=utf8mb4_unicode_ci"
@@ -37,12 +34,44 @@ spec:
             - "--ssl-ca=/etc/mysql/tls/ca.crt"
             - "--ssl-cert=/etc/mysql/tls/tls.crt"
             - "--ssl-key=/etc/mysql/tls/tls.key"
-            - "--tls-version=TLSv1.2,TLSv1.3"
+            - "--tls-version=TLSv1.3"
             - "--require-secure-transport=ON"
-
           ports:
             - containerPort: 3306
               name: mysql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          startupProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin ping -u root --silent
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin ping -u root --silent
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin ping -u root --silent
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
           volumeMounts:
             - name: mysql-persistent-storage
               mountPath: /var/lib/mysql
