@@ -47,4 +47,3 @@ spec:
     additionalFormats:
       jks:
         key: truststore.jks
-        password: changeit
