@@ -1,5 +1,5 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-latest-tag
   annotations:
@@ -7,24 +7,34 @@ metadata:
     policies.kyverno.io/severity: medium
     policies.kyverno.io/subject: Pod
 spec:
-  validationFailureAction: Enforce
-  background: true
-  rules:
-    - name: require-image-tag
-      skipBackgroundRequests: true
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      validate:
-        allowExistingViolations: true
-        message: "Using :latest is forbidden."
-        pattern:
-          spec:
-            =(ephemeralContainers):
-              - image: "*:?* & !*:latest"
-            =(initContainers):
-              - image: "*:?* & !*:latest"
-            containers:
-              - image: "*:?* & !*:latest"
+  validationActions:
+    - Deny
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods/ephemeralcontainers"]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers +
+        object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.allContainers.all(c,
+          c.image.substring(c.image.lastIndexOf('/') + 1).contains(':') ||
+          c.image.contains('@')
+        )
+      message: "Using :latest or untagged images is forbidden."
+    - expression: >-
+        variables.allContainers.all(c, !c.image.endsWith(':latest'))
+      message: "Using :latest is forbidden."
