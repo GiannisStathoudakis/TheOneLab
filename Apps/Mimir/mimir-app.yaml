@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://grafana.github.io/helm-charts
     chart: mimir-distributed
-    targetRevision: 6.2.0
+    targetRevision: 6.2.3
     helm:
       values: |
         global:
