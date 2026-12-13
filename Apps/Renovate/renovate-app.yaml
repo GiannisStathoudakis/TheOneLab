@@ -3,28 +3,28 @@ kind: Application
 metadata:
   name: renovate
   namespace: argocd
-  annotations:
-    argocd.argoproj.io/sync-wave: "5"
 spec:
   project: default
   source:
     repoURL: ghcr.io/renovatebot/charts
     chart: renovate
-    targetRevision: 46.251.0
+    targetRevision: 47.29.2
     helm:
       values: |
+        automountServiceAccountToken: false
+
         cronjob:
           schedule: "0 14 * * *"
           successfulJobsHistoryLimit: 1
           failedJobsHistoryLimit: 3
-          
+
         envList:
           - name: RENOVATE_TOKEN
             valueFrom:
               secretKeyRef:
                 name: renovate-token
                 key: token
-                
+
         resources:
           requests:
             cpu: 50m
