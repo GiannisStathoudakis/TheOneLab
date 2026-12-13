@@ -49,7 +49,7 @@
       kubernetes.core.helm:
         name: openebs
         chart_ref: openebs/openebs
-        chart_version: "4.5.1"
+        chart_version: "4.6.2"
         release_namespace: openebs
         create_namespace: true
         state: present
