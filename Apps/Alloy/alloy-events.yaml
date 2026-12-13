@@ -72,10 +72,31 @@ spec:
               loki.source.kubernetes_events "cluster_events" {
                 job_name   = "integrations/kubernetes/eventhandler"
                 log_format = "logfmt"
+                forward_to = [loki.process.events_level.receiver]
+              }
+
+              loki.process "events_level" {
                 forward_to = [
                   loki.write.loki_infra.receiver,
                   loki.relabel.app_events.receiver,
                 ]
+
+                stage.logfmt {
+                  mapping = {
+                    event_type = "type",
+                  }
+                }
+
+                stage.template {
+                  source   = "level"
+                  template = `{{ if eq .event_type "Warning" }}warn{{ else }}info{{ end }}`
+                }
+
+                stage.labels {
+                  values = {
+                    level = "",
+                  }
+                }
               }
 
               loki.relabel "app_events" {
