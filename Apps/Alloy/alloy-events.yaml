@@ -25,6 +25,8 @@ spec:
         controller:
           type: deployment
           replicas: 1
+          strategy:
+            type: Recreate
           hostPID: false
           hostNetwork: false
 
