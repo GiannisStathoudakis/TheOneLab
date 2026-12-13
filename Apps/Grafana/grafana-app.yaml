@@ -8,8 +8,7 @@ spec:
   source:
     repoURL: https://grafana-community.github.io/helm-charts
     chart: grafana
-
-    targetRevision: 12.10.3
+    targetRevision: 15.0.0
     helm:
       values: |
         # Static dummy password to prevent Helm's random string generation on every evaluation.
@@ -22,7 +21,7 @@ spec:
           enabled: true
           storageClassName: "openebs-lvm"
           size: 2Gi
-                    
+
         envValueFrom:
           GF_AUTH_GENERIC_OAUTH_CLIENT_ID:
             secretKeyRef:
@@ -48,7 +47,7 @@ spec:
             auth_url: https://authentik.kublab.org/application/o/authorize/
             token_url: https://authentik.kublab.org/application/o/token/
             api_url: https://authentik.kublab.org/application/o/userinfo
-            
+
             role_attribute_path: contains(groups[*], 'authentik Admins') && 'GrafanaAdmin' || 'Viewer'
             allow_assign_grafana_admin: true
             role_attribute_strict: true
