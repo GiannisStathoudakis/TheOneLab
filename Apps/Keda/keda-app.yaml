@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://kedacore.github.io/charts
     chart: keda
-    targetRevision: 2.20.2
+    targetRevision: 2.21.1
   destination:
     server: https://kubernetes.default.svc
     namespace: keda
