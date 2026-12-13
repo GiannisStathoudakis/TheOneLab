@@ -13,6 +13,14 @@ spec:
     targetRevision: 3.10.0
     helm:
       values: |
+        crds:
+          migration:
+            enabled: false
+
+        upgrade:
+          legacyPolicyCheck:
+            enabled: false
+
         admissionController:
           replicas: 1
           container:
