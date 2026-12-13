@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://grafana.github.io/helm-charts
     chart: pyroscope
-    targetRevision: 2.3.1
+    targetRevision: 2.5.1
     helm:
       values: |
         minio:
@@ -47,6 +47,7 @@ spec:
                 force_path_style: true
             
             limits:
+              retention_period: 168h
               compactor_blocks_retention_period: 168h
 
   destination:
