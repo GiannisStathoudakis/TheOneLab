@@ -57,7 +57,7 @@ spec:
                   path: /
 
         alloy:
-          stabilityLevel: generally-available
+          stabilityLevel: experimental
           storagePath: /var/lib/alloy
 
           clustering:
