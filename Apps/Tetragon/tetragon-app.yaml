@@ -8,28 +8,27 @@ spec:
   source:
     repoURL: https://helm.cilium.io/
     chart: tetragon
-    targetRevision: 1.7.1
+    targetRevision: 1.8.0
     helm:
       values: |
         hostNetwork: true
-        
+
         exportDirectory: "/var/run/cilium/tetragon"
-        
+
         tetragon:
           exportFilename: "tetragon.log"
-          
+
           exportFileMaxSizeMB: 50
           exportFileMaxBackups: 5
-          exportFileMaxAge: 3
           exportFileCompress: true
-          
+
           exportFilePerm: "644"
-          
+
           enableK8sAPI: true
-          
+
           exportAllowList: |-
             {"event_set":["PROCESS_EXEC", "PROCESS_EXIT", "PROCESS_KPROBE", "PROCESS_UPROBE", "PROCESS_LSM"]}
-          
+
           exportDenyList: |-
             {"health_check":true}
             {"namespace":["", "kube-system"]}
@@ -39,7 +38,7 @@ spec:
 
         export:
           mode: ""
-          
+
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
