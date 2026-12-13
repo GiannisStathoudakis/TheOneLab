@@ -91,12 +91,7 @@
             storage: "lvm"
             volgroup: "lvmvg"
     
-    - name: 07. Install gateway-api
-      kubernetes.core.k8s:
-        state: present
-        src: https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.0/experimental-install.yaml
-
-    - name: 08. Template CoreDNS HelmChartConfig to RKE2 Manifests
+    - name: 07. Template CoreDNS HelmChartConfig to RKE2 Manifests
       become: true
       ansible.builtin.template:
         src: files/configure-coredns.yaml.j2
@@ -105,18 +100,18 @@
         group: root
         mode: '0644'
 
-    - name: 09. Force CoreDNS to reload configuration immediately
+    - name: 08. Force CoreDNS to reload configuration immediately
       ansible.builtin.shell: kubectl rollout restart deployment rke2-coredns-rke2-coredns -n kube-system
       changed_when: true
     
-    - name: 10. Create Argo CD namespace
+    - name: 09. Create Argo CD namespace
       kubernetes.core.k8s:
         name: argocd
         api_version: v1
         kind: Namespace
         state: present
 
-    - name: 11. Install Argo CD via Helm
+    - name: 10. Install Argo CD via Helm
       kubernetes.core.helm:
         name: argocd
         chart_ref: argo/argo-cd
@@ -125,18 +120,18 @@
         state: present
         wait: true
 
-    - name: 12. Retrieve Argo CD initial admin password
+    - name: 11. Retrieve Argo CD initial admin password
       kubernetes.core.k8s_info:
         kind: Secret
         name: argocd-initial-admin-secret
         namespace: argocd
       register: argocd_secret
 
-    - name: 13. Print Argo CD password
+    - name: 12. Print Argo CD password
       ansible.builtin.debug:
         msg: "Argo CD Password: {{ argocd_secret.resources[0].data.password | b64decode }}"
 
-    - name: 14. Add Private GitHub Repository to Argo CD
+    - name: 13. Add Private GitHub Repository to Argo CD
       kubernetes.core.k8s:
         state: present
         definition:
@@ -154,7 +149,7 @@
             project: "default"
             sshPrivateKey: "{{ github_ssh_private_key }}"
     
-    - name: 15. Trigger GitOps Apply Root Bootstrap Application
+    - name: 14. Trigger GitOps Apply Root Bootstrap Application
       kubernetes.core.k8s:
         state: present
         definition:
