@@ -6,14 +6,14 @@ metadata:
   namespace: kube-system
 spec:
   ports:
-  - name: udp-53
-    port: 53
-    protocol: UDP
-    targetPort: 53
-  - name: tcp-53
-    port: 53
-    protocol: TCP
-    targetPort: 53
+    - name: udp-53
+      port: 53
+      protocol: UDP
+      targetPort: 53
+    - name: tcp-53
+      port: 53
+      protocol: TCP
+      targetPort: 53
   selector:
     k8s-app: kube-dns
 
@@ -27,6 +27,7 @@ data:
   Corefile: |
     .:53 {
       errors
+      ready :8181
       cache 30
       reload
       loop
@@ -60,12 +61,13 @@ spec:
         k8s-app: node-local-dns-ebpf
     spec:
       serviceAccountName: node-local-dns-ebpf
+      priorityClassName: system-node-critical
       tolerations:
         - operator: Exists
       containers:
         - name: coredns-cache
-          image: registry.k8s.io/coredns/coredns:v1.14.6
-          args: [ "-conf", "/etc/coredns/Corefile" ]
+          image: registry.k8s.io/coredns/coredns:v1.15.0
+          args: ["-conf", "/etc/coredns/Corefile"]
           ports:
             - containerPort: 53
               name: udp-53
@@ -73,9 +75,18 @@ spec:
             - containerPort: 53
               name: tcp-53
               protocol: TCP
+            - containerPort: 8181
+              name: ready
+              protocol: TCP
             - containerPort: 9253
               name: metrics
               protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8181
+            initialDelaySeconds: 2
+            periodSeconds: 5
           resources:
             requests:
               cpu: 10m
