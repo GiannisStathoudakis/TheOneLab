@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://argoproj.github.io/argo-helm
     chart: argo-cd
-    targetRevision: 10.1.2
+    targetRevision: 10.20.9
     helm:
       values: |
         dex:
@@ -26,18 +26,18 @@ spec:
               clientID: $argocd-oidc-secret:clientID
               clientSecret: $argocd-oidc-secret:clientSecret
               requestedScopes: ["openid", "profile", "email", "groups", "offline_access"]
-          
+
           rbac:
             policy.default: ''
             policy.csv: |
               g, authentik Admins, role:admin
-          
+
         fullnameOverride: "argocd"
 
         server:
           extraArgs:
             - --insecure
-          
+
           ingress:
             enabled: false
   destination:
