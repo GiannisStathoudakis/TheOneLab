@@ -138,8 +138,3 @@
       loop: "{{ microservices }}"
       changed_when: true
       no_log: true
-
-    - name: 08. Initialize Redpanda Kafka Topics
-      ansible.builtin.shell: >
-        kubectl exec -n redpanda redpanda-0 -- rpk topic create orders payments stock --partitions 3 --replicas 1 || true
-      changed_when: false
