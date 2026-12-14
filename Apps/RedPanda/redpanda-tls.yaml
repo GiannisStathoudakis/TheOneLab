@@ -1,0 +1,29 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: redpanda-tls
+  namespace: redpanda
+spec:
+  secretName: redpanda-tls
+  duration: 8760h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  usages:
+    - server auth
+    - client auth
+  dnsNames:
+    - redpanda
+    - redpanda.redpanda
+    - redpanda.redpanda.svc
+    - redpanda.redpanda.svc.cluster.local
+    - "*.redpanda.redpanda.svc"
+    - "*.redpanda.redpanda.svc.cluster.local"
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+    - "::1"
+  issuerRef:
+    name: internal-ca-issuer
+    kind: ClusterIssuer

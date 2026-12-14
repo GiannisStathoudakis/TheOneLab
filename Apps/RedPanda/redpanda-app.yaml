@@ -25,10 +25,9 @@ spec:
           enabled: true
           certs:
             default:
-              caEnabled: false
-              issuerRef:
-                name: internal-ca-issuer
-                kind: ClusterIssuer
+              caEnabled: true
+              secretRef:
+                name: redpanda-tls
 
         auth:
           sasl:
