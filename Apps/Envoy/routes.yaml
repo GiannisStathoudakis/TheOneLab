@@ -121,7 +121,7 @@ spec:
 # -----------------------------
 # RedPanda Routing
 # -----------------------------
-apiVersion: gateway.networking.k8s.io/v1
+apiVersion: gateway.networking.io/v1
 kind: HTTPRoute
 metadata:
   name: redpanda-route
@@ -135,7 +135,7 @@ spec:
   - "redpanda.kublab.org"
   rules:
   - backendRefs:
-    - name: redpanda-console
+    - name: redpanda-console-console
       port: 8080
 --- 
 # -----------------------------
