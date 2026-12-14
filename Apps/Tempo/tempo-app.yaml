@@ -50,7 +50,7 @@ spec:
               forcepathstyle: true
 
         # -----------------------------------------------------------
-        # ENERGOPOIISI SPAN-METRICS
+        # SPAN-METRICS
         # -----------------------------------------------------------
         overrides:
           defaults:
