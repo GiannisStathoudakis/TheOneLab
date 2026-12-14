@@ -10,29 +10,50 @@ spec:
   template:
     spec:
       containers:
-      - name: rpk
-        image: redpandadata/redpanda:v26.2.3
-        command:
-          - /bin/sh
-          - -c
-          - |
-            BROKERS="redpanda.redpanda.svc.cluster.local:9093"
-            TOPIC="tempo-traces"
-            RETENTION="3600000" # 1 hour in milliseconds
-            
-            echo "Waiting for Redpanda to be reachable..."
-            until rpk cluster info --brokers $BROKERS > /dev/null 2>&1; do
-              echo "Redpanda is not ready yet, waiting 5 seconds..."
-              sleep 5
-            done
-            
-            echo "Redpanda is up. Checking if topic exists..."
-            if rpk topic describe $TOPIC --brokers $BROKERS > /dev/null 2>&1; then
-              echo "Topic '$TOPIC' already exists. Updating retention policy to 1 hour..."
-              rpk topic alter-config $TOPIC --set retention.ms=$RETENTION --brokers $BROKERS
-            else
-              echo "Topic '$TOPIC' does not exist. Creating it with a 1-hour retention policy..."
-              # '-p 1' specifies 1 partition
-              rpk topic create $TOPIC -c retention.ms=$RETENTION -p 1 --brokers $BROKERS
-            fi
+        - name: rpk
+          image: redpandadata/redpanda:v26.2.3
+          env:
+            - name: RPK_USER
+              valueFrom:
+                secretKeyRef:
+                  name: tempo-kafka-credentials
+                  key: KAFKA_USERNAME
+            - name: RPK_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: tempo-kafka-credentials
+                  key: KAFKA_PASSWORD
+            - name: RPK_SASL_MECHANISM
+              value: "SCRAM-SHA-256"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              BROKERS="redpanda.redpanda.svc.cluster.local:9093"
+              TOPIC="tempo-traces"
+              RETENTION="3600000" # 1 hour in milliseconds
+              TLS_FLAGS="--tls-enabled --tls-truststore /etc/ssl/internal-ca/ca.crt"
+
+              echo "Waiting for Redpanda to be reachable..."
+              until rpk cluster info --brokers $BROKERS $TLS_FLAGS > /dev/null 2>&1; do
+                echo "Redpanda is not ready yet, waiting 5 seconds..."
+                sleep 5
+              done
+
+              echo "Redpanda is up. Checking if topic exists..."
+              if rpk topic describe $TOPIC --brokers $BROKERS $TLS_FLAGS > /dev/null 2>&1; then
+                echo "Topic '$TOPIC' already exists. Updating retention policy to 1 hour..."
+                rpk topic alter-config $TOPIC --set retention.ms=$RETENTION --brokers $BROKERS $TLS_FLAGS
+              else
+                echo "Topic '$TOPIC' does not exist. Creating it with a 1-hour retention policy..."
+                rpk topic create $TOPIC -c retention.ms=$RETENTION -p 1 --brokers $BROKERS $TLS_FLAGS
+              fi
+          volumeMounts:
+            - name: internal-ca
+              mountPath: /etc/ssl/internal-ca
+              readOnly: true
+      volumes:
+        - name: internal-ca
+          configMap:
+            name: internal-ca-bundle
       restartPolicy: OnFailure

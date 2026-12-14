@@ -12,9 +12,21 @@ spec:
     helm:
       values: |
         global:
+          extraArgs:
+            - -config.expand-env=true
           extraEnvFrom:
             - secretRef:
                 name: tempo-s3-credentials
+            - secretRef:
+                name: tempo-kafka-credentials
+          extraVolumes:
+            - name: internal-ca
+              configMap:
+                name: internal-ca-bundle
+          extraVolumeMounts:
+            - name: internal-ca
+              mountPath: /etc/ssl/internal-ca
+              readOnly: true
 
         traces:
           otlp:
@@ -53,8 +65,14 @@ spec:
           kafka:
             address: "redpanda.redpanda.svc.cluster.local:9093"
             topic: tempo-traces
-            auto_create_topic_enabled: true
-            auto_create_topic_default_partitions: 1
+            auto_create_topic_enabled: false
+            tls:
+              enabled: true
+              ca_path: /etc/ssl/internal-ca/ca.crt
+            authentication:
+              type: scram-sha-256
+              username: ${KAFKA_USERNAME}
+              password: ${KAFKA_PASSWORD}
 
         # -----------------------------------------------------------
         # MICROSERVICES DECOUPLING & RESOURCE GUARDRAILS
