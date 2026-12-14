@@ -74,10 +74,9 @@ spec:
             tls:
               enabled: true
               ca_path: /etc/ssl/internal-ca/ca.crt
-            authentication:
-              type: scram-sha-256
-              username: ${KAFKA_USERNAME}
-              password: ${KAFKA_PASSWORD}
+            sasl_mechanism: SCRAM-SHA-256
+            sasl_username: ${KAFKA_USERNAME}
+            sasl_password: ${KAFKA_PASSWORD}
 
         # -----------------------------------------------------------
         # MICROSERVICES DECOUPLING & RESOURCE GUARDRAILS
