@@ -28,6 +28,9 @@ spec:
               caEnabled: true
               secretRef:
                 name: redpanda-tls
+        
+        console:
+          enabled: false
 
         auth:
           sasl:
