@@ -19,7 +19,7 @@
       - name: ms-orders
         vault_path: ecommerce/kafka-ms-orders
         produce_topics: [orders]
-        consume_topics: [payments, stock]
+        consume_topics: [orders, payments, stock]
         group_prefix: ms-orders
       - name: ms-payment
         vault_path: ecommerce/kafka-ms-payment
@@ -203,8 +203,32 @@
             --operation create --operation alter_configs --operation describe_configs \
             --topic tempo-traces $TLS_FLAGS
         '
-      loop: "{{ kafka_clients }}"
-      loop_control:
-        label: "{{ item.name }}"
+      environment:
+        RP_ADMIN_PASS: "{{ rp_admin_pass.stdout | trim }}"
+      changed_when: true
+      no_log: true
+    
+    - name: 09. Grant Kafka Streams internal topic & listener group ACLs
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        printf '%s\n' "$RP_ADMIN_PASS" | kubectl exec -i -n redpanda redpanda-0 -c redpanda -- sh -c '
+          IFS= read -r RPK_PASS
+          export RPK_USER=admin
+          export RPK_PASS
+          export RPK_SASL_MECHANISM=SCRAM-SHA-256
+          TLS_FLAGS="--tls-enabled --tls-truststore /etc/tls/certs/default/ca.crt"
+
+          # Kafka Streams internal changelog/repartition topics for ms-orders
+          rpk security acl create --allow-principal User:ms-orders \
+            --operation all --topic ms-orders-streams-app- --resource-pattern-type prefixed $TLS_FLAGS
+
+          # @KafkaListener groupIds (payments / stock)
+          rpk security acl create --allow-principal User:ms-payment \
+            --operation read --operation describe --group payments --resource-pattern-type prefixed $TLS_FLAGS
+          rpk security acl create --allow-principal User:ms-stock \
+            --operation read --operation describe --group stock --resource-pattern-type prefixed $TLS_FLAGS
+        '
+      environment:
+        RP_ADMIN_PASS: "{{ rp_admin_pass.stdout | trim }}"
       changed_when: true
       no_log: true
