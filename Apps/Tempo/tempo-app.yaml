@@ -12,16 +12,12 @@ spec:
     helm:
       values: |
         global:
-          extraArgs:
-            - -config.expand-env=true
           extraEnv:
             - name: SSL_CERT_FILE
               value: /etc/ssl/internal-ca/ca.crt
           extraEnvFrom:
             - secretRef:
                 name: tempo-s3-credentials
-            - secretRef:
-                name: tempo-kafka-credentials
 
         defaults:
           extraVolumes:
@@ -73,10 +69,11 @@ spec:
             auto_create_topic_enabled: false
             tls:
               enabled: true
-              ca_path: /etc/ssl/internal-ca/ca.crt
-            sasl_mechanism: SCRAM-SHA-256
-            sasl_username: ${KAFKA_USERNAME}
-            sasl_password: ${KAFKA_PASSWORD}
+            sasl:
+              mechanism: SCRAM-SHA-256
+              existingSecret: tempo-kafka-credentials
+              usernameKey: KAFKA_USERNAME
+              passwordKey: KAFKA_PASSWORD
 
         # -----------------------------------------------------------
         # MICROSERVICES DECOUPLING & RESOURCE GUARDRAILS
