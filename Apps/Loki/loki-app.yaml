@@ -47,12 +47,9 @@ spec:
           limits_config:
             retention_period: 8760h 
             retention_stream:
-              - selector: '{level=~"INFO|DEBUG|TRACE"}'
+              - selector: '{level=~"(?i)INFO|DEBUG|TRACE"}'
                 priority: 1
                 period: 336h
-              - selector: '{log_type="tetragon_security"}'
-                priority: 2
-                period: 8760h
           
           schemaConfig:
             configs:
