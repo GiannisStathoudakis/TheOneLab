@@ -15,7 +15,39 @@ spec:
           kafka:
             brokers:
               - redpanda.redpanda.svc.cluster.local:9093
-              
+            tls:
+              enabled: true
+              caFilepath: /etc/ssl/internal-ca/ca.crt
+            sasl:
+              enabled: true
+              username: admin
+              mechanism: SCRAM-SHA-256
+          redpanda:
+            adminApi:
+              enabled: true
+              urls:
+                - https://redpanda.redpanda.svc.cluster.local:9644
+              tls:
+                enabled: true
+                caFilepath: /etc/ssl/internal-ca/ca.crt
+
+        extraEnv:
+          - name: KAFKA_SASL_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: redpanda-superusers
+                key: password
+
+        extraVolumes:
+          - name: internal-ca
+            configMap:
+              name: internal-ca-bundle
+
+        extraVolumeMounts:
+          - name: internal-ca
+            mountPath: /etc/ssl/internal-ca
+            readOnly: true
+
         resources:
           limits:
             cpu: 100m
@@ -23,7 +55,7 @@ spec:
           requests:
             cpu: 100m
             memory: 128Mi
-            
+
         ingress:
           enabled: false
   destination:

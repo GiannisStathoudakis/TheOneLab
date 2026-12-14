@@ -13,30 +13,37 @@ spec:
       values: |
         statefulset:
           replicas: 1
-        
+
         resources:
           cpu:
             cores: 1
           memory:
             container:
               max: 2.5Gi
-              
+
         tls:
-          enabled: false
+          enabled: true
+          certs:
+            default:
+              caEnabled: false
+              issuerRef:
+                name: internal-ca-issuer
+                kind: ClusterIssuer
 
         auth:
           sasl:
-            enabled: false
-            
+            enabled: true
+            mechanism: SCRAM-SHA-256
+            secretRef: redpanda-superusers
+
         storage:
           persistentVolume:
             enabled: true
             storageClass: openebs-lvm
             size: 5Gi
-            
+
         tuning:
           tune_aio_events: false
-        
   destination:
     server: https://kubernetes.default.svc
     namespace: redpanda
