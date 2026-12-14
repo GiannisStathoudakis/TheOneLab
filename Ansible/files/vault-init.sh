@@ -80,7 +80,7 @@ vault write auth/kubernetes/role/eso-ns-role \
 
 # 2. Separate DB role ONLY for ecommerce dynamic MySQL credentials
 vault policy write eso-db-policy - << 'HCL'
-path "database/creds/*" {
+path "database/creds/ms-*" {
   capabilities = ["read"]
 }
 path "auth/token/lookup-self" {
