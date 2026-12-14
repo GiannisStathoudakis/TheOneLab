@@ -65,8 +65,6 @@ spec:
             app.kubernetes.io/name: redpanda
       toPorts:
         - ports:
-            - port: "9092"
-              protocol: TCP
             - port: "9093"
               protocol: TCP
     - toEndpoints:
