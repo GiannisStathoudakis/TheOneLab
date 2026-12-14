@@ -1,6 +1,6 @@
 The lab utilizes a custom fork ([springboot-kafka-streams-microservices-demo](https://github.com/GiannisStathoudakis/springboot-kafka-streams-microservices-demo)) of [ZaTribune's Spring Boot Kafka Streams Demo](https://github.com/ZaTribune/springboot-kafka-streams-microservices-demo), which has been heavily modified and adapted to be natively compatible with this GitOps infrastructure project. 
 
-It acts as a comprehensive e-commerce microservices application featuring multiple Java Spring Boot services, logical database-per-service MySQL isolation (utilizing Vault's dynamic credentials), and real-time event-driven streams powered by Redpanda.
+It acts as a comprehensive e-commerce microservices application featuring multiple Java Spring Boot services, logical database-per-service MySQL isolation (utilizing Vault's dynamic credentials), and real-time event-driven streams powered by Redpanda over TLS and SCRAM-SHA-256.
 
 
 ## System Architecture
@@ -21,7 +21,7 @@ flowchart LR
     subgraph Cluster["RKE2 Cluster (Cilium eBPF / WireGuard / NodeLocal DNS / Kyverno)"]
         Vault["Vault<br/>TLS Hot-Reload"] --> ESO["ESO"] --> Apps["Spring Boot<br/>Distroless"]
         Apps -- TLS 1.3 --> MySQL[("MySQL<br/>OpenEBS")]
-        Apps <--> RP["Redpanda<br/>Kafka API"]
+        Apps <-- SASL_SSL / SCRAM --> RP["Redpanda<br/>Kafka API"]
     end
 
     ArgoCD -. Syncs .-> Cluster
@@ -59,8 +59,8 @@ flowchart LR
     Alloy -- Metrics --> Mimir
     Alloy -- Traces --> Tempo
 
-    Tempo -- Produce --> RP
-    RP -- Consume --> Tempo
+    Tempo -- Produce (SASL_SSL) --> RP
+    RP -- Consume (SASL_SSL) --> Tempo
 
     LGTM --> Garage
     LGTM --> Grafana
@@ -138,8 +138,8 @@ Security is enforced across every layer of the stack rather than relying solely 
 
 - **Edge & Transport Security:** North-South traffic is terminated at Envoy Gateway with strict **TLS 1.3** and **Post-Quantum Key Exchange (`X25519MLKEM768`)**, fronted by **Authentik OIDC** authentication and namespace-scoped route attachment (`allowedRoutes`).
 - **Network & Kernel Isolation:** **Cilium eBPF** enforces transparent **WireGuard** node-to-node encryption, **eBPF Host Firewall** rules, and default-deny Zero-Trust `CiliumNetworkPolicy` boundaries per namespace.
-- **Internal PKI & End-to-End Database TLS:** An automated internal CA (`cert-manager` + `trust-manager`) issues ECDSA P-256 certificates for Vault and MySQL. MySQL enforces `--require-secure-transport=ON` (TLS 1.3) with `sslMode=VERIFY_IDENTITY`, consuming Trust-Manager-generated JKS truststores inside shell-less Distroless Java containers.
-- **Zero Static Credentials:** Vault generates ephemeral, least-privilege MySQL credentials (14h TTL) over encrypted connections, synced via namespace-scoped **External Secrets (`SecretStore`)**, and hot-reloads its own TLS certs via `SIGHUP` without resealing.
+- **Internal PKI & End-to-End TLS:** An automated internal CA (`cert-manager` + `trust-manager`) issues ECDSA P-256 certificates for Vault, MySQL, and Redpanda. MySQL enforces `--require-secure-transport=ON` (TLS 1.3) with `sslMode=VERIFY_IDENTITY`, while Redpanda enforces `SASL_SSL` across its Kafka and Admin APIs—verified via Trust-Manager-generated JKS/PEM truststores inside shell-less Distroless Java containers and Tempo.
+- **Zero Static Credentials & Scoped Access:** Vault generates ephemeral, least-privilege MySQL credentials (14h TTL) over encrypted connections and stores isolated **SCRAM-SHA-256** credentials per Kafka client backed by scoped Redpanda topic/group ACLs, all synced via namespace-scoped **External Secrets (`SecretStore`)**, while Vault hot-reloads its own TLS certs via `SIGHUP` without resealing.
 - **Runtime Hardening & eBPF IPS:** Application pods run as non-root **Distroless JRE** containers with `readOnlyRootFilesystem`, all Linux capabilities dropped, `automountServiceAccountToken: false`, and `-XX:+DisableAttachMechanism`. **Kyverno** enforces admission policies while **Tetragon** blocks fileless/memory execution (`SIGKILL`) at the kernel level, shipping security events to Loki with 1-year retention.
 
 > **Lab Scope Note:** Designed to run the full distributed microservices topology within a 2-node local cluster (32 GB RAM). Stateful workloads (MySQL, Garage, Redpanda, LGTM) run with `replicas: 1`, Kargo runs a single POC stage, and Redpanda is shared between app messaging and Tempo's WAL—all of which would be separated and scaled for high availability in production.
