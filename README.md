@@ -92,7 +92,6 @@ flowchart LR
 | **Authentik** | Centralized Identity Provider (OIDC / SSO). |
 | **Kyverno** | Kubernetes policy engine and admission controller. |
 | **Tetragon** | eBPF-based runtime security observability and enforcement. |
-| **Renovate** | Automated dependency and Helm chart version updates. |
 | **Network Policies & PSA** | Default-deny namespace isolation and Pod Security Admission *(see [`Policies/`](Policies/))*. |
 
 ### Data & Messaging Middleware
