@@ -14,11 +14,16 @@ spec:
         global:
           extraArgs:
             - -config.expand-env=true
+          extraEnv:
+            - name: SSL_CERT_FILE
+              value: /etc/ssl/internal-ca/ca.crt
           extraEnvFrom:
             - secretRef:
                 name: tempo-s3-credentials
             - secretRef:
                 name: tempo-kafka-credentials
+
+        defaults:
           extraVolumes:
             - name: internal-ca
               configMap:
@@ -78,6 +83,8 @@ spec:
         # MICROSERVICES DECOUPLING & RESOURCE GUARDRAILS
         # -----------------------------------------------------------
         distributor:
+          annotations:
+            reloader.stakater.com/auto: "true"
           replicas: 1
           resources:
             requests:
@@ -89,6 +96,8 @@ spec:
 
         blockBuilder:
           enabled: true
+          annotations:
+            reloader.stakater.com/auto: "true"
           replicas: 1
           resources:
             requests:
@@ -100,6 +109,8 @@ spec:
 
         liveStore:
           enabled: true
+          annotations:
+            reloader.stakater.com/auto: "true"
           replicas: 1
           resources:
             requests:
@@ -158,6 +169,8 @@ spec:
         metricsGenerator:
           enabled: true
           kind: StatefulSet
+          annotations:
+            reloader.stakater.com/auto: "true"
           replicas: 1
           persistence:
             enabled: true
