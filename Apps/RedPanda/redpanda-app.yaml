@@ -50,8 +50,10 @@ spec:
     - group: ""
       kind: Secret
       name: redpanda-bootstrap-user
+      namespace: redpanda
       jsonPointers:
         - /data
+        - /stringData
   syncPolicy:
     automated:
       prune: true
