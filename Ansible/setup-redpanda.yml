@@ -1,0 +1,210 @@
+---
+- hosts: master
+  vars_files:
+    - files/cluster-keys.json
+
+  vars:
+    redpanda_topics:
+      - { name: orders,       partitions: 3, retention_ms: "" }
+      - { name: payments,     partitions: 3, retention_ms: "" }
+      - { name: stock,        partitions: 3, retention_ms: "" }
+      - { name: tempo-traces, partitions: 1, retention_ms: "3600000" }
+
+    kafka_clients:
+      - name: tempo
+        vault_path: tempo/kafka
+        produce_topics: [tempo-traces]
+        consume_topics: [tempo-traces]
+        group_prefix: "*"
+      - name: ms-orders
+        vault_path: ecommerce/kafka-ms-orders
+        produce_topics: [orders]
+        consume_topics: [payments, stock]
+        group_prefix: ms-orders
+      - name: ms-payment
+        vault_path: ecommerce/kafka-ms-payment
+        produce_topics: [payments]
+        consume_topics: [orders]
+        group_prefix: ms-payment
+      - name: ms-stock
+        vault_path: ecommerce/kafka-ms-stock
+        produce_topics: [stock]
+        consume_topics: [orders]
+        group_prefix: ms-stock
+
+  tasks:
+    # =========================================================================
+    # PHASE 1: VAULT SECRETS
+    # =========================================================================
+    - name: 01. Ensure Redpanda admin secret exists in Vault
+      tags: [vault]
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        if ! vault kv get secret/redpanda/admin >/dev/null 2>&1; then
+          vault kv put secret/redpanda/admin username="admin" password={{ new_pass | quote }}
+        fi
+        EOF
+      vars:
+        new_pass: "{{ lookup('password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+      changed_when: false
+      no_log: true
+
+    - name: 02. Ensure Kafka client credentials exist in Vault (Tempo + Microservices)
+      tags: [vault]
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        if ! vault kv get secret/{{ item.vault_path }} >/dev/null 2>&1; then
+          vault kv put secret/{{ item.vault_path }} \
+            username={{ item.name | quote }} \
+            password={{ new_pass | quote }}
+        fi
+        EOF
+      vars:
+        new_pass: "{{ lookup('password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+      loop: "{{ kafka_clients }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+      no_log: true
+
+    # =========================================================================
+    # PHASE 2: REDPANDA TOPICS, USERS & ACLs
+    # =========================================================================
+    - name: 03. Fetch Redpanda admin password from Vault
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        vault kv get -field=password secret/redpanda/admin
+        EOF
+      register: rp_admin_pass
+      changed_when: false
+      no_log: true
+
+    - name: 04. Create/configure Redpanda topics (with retention where specified)
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        printf '%s\n' "$RP_ADMIN_PASS" | kubectl exec -i -n redpanda redpanda-0 -c redpanda -- sh -c '
+          IFS= read -r RPK_PASS
+          export RPK_USER=admin
+          export RPK_PASS
+          export RPK_SASL_MECHANISM=SCRAM-SHA-256
+          TLS_FLAGS="--tls-enabled --tls-truststore /etc/tls/certs/default/ca.crt"
+
+          if rpk topic describe {{ item.name }} $TLS_FLAGS >/dev/null 2>&1; then
+            {% if item.retention_ms %}
+            rpk topic alter-config {{ item.name }} --set retention.ms={{ item.retention_ms }} $TLS_FLAGS
+            {% else %}
+            true
+            {% endif %}
+          else
+            rpk topic create {{ item.name }} -p {{ item.partitions }} -r 1 \
+              {% if item.retention_ms %}-c retention.ms={{ item.retention_ms }}{% endif %} $TLS_FLAGS
+          fi
+        '
+      environment:
+        RP_ADMIN_PASS: "{{ rp_admin_pass.stdout | trim }}"
+      loop: "{{ redpanda_topics }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: 05. Fetch Kafka client passwords from Vault
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        vault kv get -field=password secret/{{ item.vault_path }}
+        EOF
+      loop: "{{ kafka_clients }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: client_passwords
+      changed_when: false
+      no_log: true
+
+    - name: 06. Create SCRAM-SHA-256 users in Redpanda
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        printf '%s\n%s\n' "$RP_ADMIN_PASS" "$CLIENT_PASS" | kubectl exec -i -n redpanda redpanda-0 -c redpanda -- sh -c '
+          IFS= read -r RPK_PASS
+          IFS= read -r USER_PASS
+          export RPK_USER=admin
+          export RPK_PASS
+          export RPK_SASL_MECHANISM=SCRAM-SHA-256
+          rpk security user create {{ item.item.name }} \
+            --password "$USER_PASS" \
+            --mechanism scram-sha-256 \
+            --admin-api-tls-enabled \
+            --admin-api-tls-truststore /etc/tls/certs/default/ca.crt || true
+        '
+      environment:
+        RP_ADMIN_PASS: "{{ rp_admin_pass.stdout | trim }}"
+        CLIENT_PASS: "{{ item.stdout | trim }}"
+      loop: "{{ client_passwords.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: 07. Grant scoped ACLs per client
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        printf '%s\n' "$RP_ADMIN_PASS" | kubectl exec -i -n redpanda redpanda-0 -c redpanda -- sh -c '
+          IFS= read -r RPK_PASS
+          export RPK_USER=admin
+          export RPK_PASS
+          export RPK_SASL_MECHANISM=SCRAM-SHA-256
+          TLS_FLAGS="--tls-enabled --tls-truststore /etc/tls/certs/default/ca.crt"
+
+          for t in {{ item.produce_topics | join(" ") }}; do
+            rpk security acl create --allow-principal User:{{ item.name }} \
+              --operation write --operation describe --topic "$t" $TLS_FLAGS
+          done
+
+          for t in {{ item.consume_topics | join(" ") }}; do
+            rpk security acl create --allow-principal User:{{ item.name }} \
+              --operation read --operation describe --topic "$t" $TLS_FLAGS
+          done
+
+          {% if item.group_prefix == "*" %}
+          rpk security acl create --allow-principal User:{{ item.name }} \
+            --operation read --operation describe --group "*" $TLS_FLAGS
+          {% else %}
+          rpk security acl create --allow-principal User:{{ item.name }} \
+            --operation read --operation describe --group {{ item.group_prefix }} --resource-pattern-type prefixed $TLS_FLAGS
+          {% endif %}
+        '
+      environment:
+        RP_ADMIN_PASS: "{{ rp_admin_pass.stdout | trim }}"
+      loop: "{{ kafka_clients }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+    - name: 08. Grant topic-init ACLs to tempo user (for ArgoCD Sync Hook Job)
+      tags: [redpanda]
+      ansible.builtin.shell: |
+        printf '%s\n' "$RP_ADMIN_PASS" | kubectl exec -i -n redpanda redpanda-0 -c redpanda -- sh -c '
+          IFS= read -r RPK_PASS
+          export RPK_USER=admin
+          export RPK_PASS
+          export RPK_SASL_MECHANISM=SCRAM-SHA-256
+          TLS_FLAGS="--tls-enabled --tls-truststore /etc/tls/certs/default/ca.crt"
+
+          rpk security acl create --allow-principal User:tempo \
+            --operation describe --cluster $TLS_FLAGS
+
+          rpk security acl create --allow-principal User:tempo \
+            --operation create --operation alter_configs --operation describe_configs \
+            --topic tempo-traces $TLS_FLAGS
+        '
+      loop: "{{ kafka_clients }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
