@@ -19,3 +19,26 @@ spec:
     remoteRef:
       key: secret/tempo
       property: secret-key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tempo-kafka-credentials
+  namespace: tempo
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: vault-backend
+    kind: SecretStore
+  target:
+    name: tempo-kafka-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: KAFKA_USERNAME
+      remoteRef:
+        key: tempo/kafka
+        property: username
+    - secretKey: KAFKA_PASSWORD
+      remoteRef:
+        key: tempo/kafka
+        property: password

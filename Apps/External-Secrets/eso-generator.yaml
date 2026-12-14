@@ -29,6 +29,8 @@ spec:
             db: "false"
           - ns: mysql
             db: "false"
+          - ns: redpanda
+            db: "false"
   template:
     metadata:
       name: 'eso-store-{{ns}}'

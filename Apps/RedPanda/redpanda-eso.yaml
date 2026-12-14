@@ -1,0 +1,21 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: redpanda-admin-credentials
+  namespace: redpanda
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: vault-backend
+    kind: SecretStore
+  target:
+    name: redpanda-superusers
+    creationPolicy: Owner
+    template:
+      data:
+        users.txt: '{{ .username }}:{{ .password }}:SCRAM-SHA-256'
+        username: '{{ .username }}'
+        password: '{{ .password }}'
+  dataFrom:
+    - extract:
+        key: redpanda/admin
