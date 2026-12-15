@@ -53,6 +53,8 @@ spec:
             path: Apps/RedPanda
           - app: kargo
             path: Apps/Kargo
+          - app: cloudnative-pg
+            path: Apps/Cloudnative-pg
 
   template:
     metadata:

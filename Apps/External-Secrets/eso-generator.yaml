@@ -33,7 +33,7 @@ spec:
             pg: "false"
           - ns: authentik
             db: "false"
-            pg: "false"
+            pg: "true"
           - ns: grafana
             db: "false"
             pg: "false"
@@ -45,7 +45,7 @@ spec:
             pg: "false"
           - ns: kargo
             db: "false"
-            pg: "false"
+            pg: "true"
   template:
     metadata:
       name: 'eso-store-{{ns}}'
