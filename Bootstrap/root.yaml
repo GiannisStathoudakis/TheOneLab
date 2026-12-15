@@ -45,8 +45,6 @@ spec:
             path: Apps/Keda
           - app: kyverno
             path: Apps/Kyverno
-          #- app: renovate 
-          #  path: Apps/Renovate
           - app: mysql 
             path: Apps/MySQL
           - app: redpanda 
@@ -55,6 +53,8 @@ spec:
             path: Apps/Kargo
           - app: cloudnative-pg
             path: Apps/Cloudnative-pg
+          - app: percona
+            path: Apps/Percona
 
   template:
     metadata:

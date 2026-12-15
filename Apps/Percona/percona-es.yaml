@@ -1,0 +1,18 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: percona-mysql-secrets
+  namespace: mysql
+spec:
+  refreshInterval: "1h"
+  secretStoreRef:
+    name: vault-backend
+    kind: SecretStore
+  target:
+    name: percona-mysql-secrets
+    creationPolicy: Owner
+  data:
+    - secretKey: root
+      remoteRef:
+        key: secret/mysql
+        property: admin-password
