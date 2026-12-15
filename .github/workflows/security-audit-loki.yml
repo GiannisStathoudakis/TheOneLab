@@ -34,7 +34,7 @@ jobs:
       - name: Resolve Loki Image
         id: resolve
         run: |
-          CHART_VER=$(awk '/targetRevision:/ {print $2; exit}' Apps/Loki/loki.yaml)
+          CHART_VER=$(awk '/targetRevision:/ {print $2; exit}' Apps/Loki/loki-app.yaml)
           APP_VER=$(helm show chart loki --repo https://grafana-community.github.io/helm-charts --version "$CHART_VER" \
             | awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}')
           echo "src_image=docker.io/grafana/loki:${APP_VER}" >> "$GITHUB_OUTPUT"
