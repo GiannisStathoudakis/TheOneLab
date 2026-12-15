@@ -59,6 +59,8 @@ spec:
           parameters:
             - name: enableDbStore
               value: '{{db}}'
+            - name: enablePgStore
+              value: '{{pg}}'
       destination:
         server: https://kubernetes.default.svc
         namespace: '{{ns}}'
