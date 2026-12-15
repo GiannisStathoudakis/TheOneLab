@@ -11,63 +11,10 @@ spec:
     targetRevision: 1.12.8
     helm:
       values: |
-        nats:
-          config:
-            cluster:
-              enabled: false
-              replicas: 1
-            jetstream:
-              enabled: true
-              memoryStore:
-                enabled: true
-                maxSize: 64Mi
-          container:
-            resources:
-              requests:
-                cpu: 50m
-                memory: 128Mi
-              limits:
-                cpu: 500m
-                memory: 256Mi
-
-        database:
-          postgres:
-            enabled: false
-          external:
-            secretName: kargo-db-credentials
-            secretKey: connectionString
-          migrations:
-            enabled: true
-            env:
-              - name: PGSSLMODE
-                value: "require"
-
         api:
           host: kargo.kublab.org
           service:
             type: ClusterIP
-
-          annotations:
-            secret.reloader.stakater.com/reload: "kargo-db-credentials"
-
-          env:
-            - name: PGSSLMODE
-              value: "verify-full"
-            - name: PGSSLROOTCERT
-              value: "/etc/kargo/certs/ca.crt"
-
-          volumes:
-            - name: internal-ca
-              configMap:
-                name: internal-ca-bundle
-                items:
-                  - key: ca.crt
-                    path: ca.crt
-
-          volumeMounts:
-            - name: internal-ca
-              mountPath: /etc/kargo/certs
-              readOnly: true
 
           adminAccount:
             enabled: false
@@ -89,29 +36,6 @@ spec:
               claims:
                 groups:
                   - "authentik Admins"
-
-        managementController:
-          annotations:
-            secret.reloader.stakater.com/reload: "kargo-db-credentials"
-
-          env:
-            - name: PGSSLMODE
-              value: "verify-full"
-            - name: PGSSLROOTCERT
-              value: "/etc/kargo/certs/ca.crt"
-
-          volumes:
-            - name: internal-ca
-              configMap:
-                name: internal-ca-bundle
-                items:
-                  - key: ca.crt
-                    path: ca.crt
-
-          volumeMounts:
-            - name: internal-ca
-              mountPath: /etc/kargo/certs
-              readOnly: true
 
         controller:
           argocd:

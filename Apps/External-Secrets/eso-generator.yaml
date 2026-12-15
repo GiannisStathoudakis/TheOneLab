@@ -43,9 +43,6 @@ spec:
           - ns: redpanda
             db: "false"
             pg: "false"
-          - ns: kargo
-            db: "false"
-            pg: "true"
   template:
     metadata:
       name: 'eso-store-{{ns}}'
