@@ -109,7 +109,7 @@ HCL
 
 vault write auth/kubernetes/role/eso-pg-role \
     bound_service_account_names=eso-sa \
-    bound_service_account_namespaces=authentik,kargo \
+    bound_service_account_namespaces=authentik \
     policies=eso-pg-policy \
     token_type=service \
     token_no_default_policy=true \

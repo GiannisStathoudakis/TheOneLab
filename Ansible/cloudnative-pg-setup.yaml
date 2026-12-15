@@ -6,7 +6,6 @@
   vars:
     pg_apps:
       - { name: authentik, db: authentik_db, owner: authentik_owner }
-      - { name: kargo,     db: kargo_db,     owner: kargo_owner }
 
   tasks:
     - name: 01. Ensure Database Secrets Engine is enabled in Vault
