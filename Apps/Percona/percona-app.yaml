@@ -18,6 +18,7 @@ spec:
       kind: ClusterIssuer
       group: cert-manager.io
     SANs:
+      - percona-mysql.mysql.svc.cluster.local
       - percona-mysql-primary.mysql.svc.cluster.local
       - percona-mysql-0.percona-mysql.mysql.svc.cluster.local
   mysql:
