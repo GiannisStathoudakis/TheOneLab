@@ -6,6 +6,7 @@ metadata:
 spec:
   crVersion: 1.3.0
   secretsName: percona-mysql-secrets
+  updateStrategy: Simple
   unsafeFlags:
     mysqlSize: true
     proxy: true
