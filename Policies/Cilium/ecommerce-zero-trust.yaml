@@ -12,8 +12,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
       toPorts:
         - ports:
-            - port: "8080"
-              protocol: TCP
             - port: "9091"
               protocol: TCP
 
@@ -42,11 +40,11 @@ spec:
     - toEndpoints:
         - matchLabels: {}
 
-    # Allow OTLP telemetry to hostNetwork Grafana Alloy
+    # Allow OTLP telemetry to Grafana Alloy Gateway
     - toEndpoints:
-      - matchLabels:
-        k8s:io.kubernetes.pod.namespace: grafana
-        app.kubernetes.io/instance: alloy-gateway
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: grafana
+            app.kubernetes.io/instance: alloy-gateway
       toPorts:
         - ports:
             - port: "4317"
