@@ -1,0 +1,57 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgres-zero-trust
+  namespace: postgres
+spec:
+  endpointSelector: {}
+  ingress:
+    # Allow PostgreSQL TLS traffic only from Vault, Authentik, and Kargo
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: vault
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kargo
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+
+    # Allow CNPG operator to talk to instance manager (status/reconcile)
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+
+    # Intra-namespace (for future replicas / streaming replication)
+    - fromEndpoints:
+        - matchLabels: {}
+
+  egress:
+    # DNS
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: node-local-dns-ebpf
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Kubernetes API (CNPG instance manager updates cluster status)
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # Intra-namespace
+    - toEndpoints:
+        - matchLabels: {}
