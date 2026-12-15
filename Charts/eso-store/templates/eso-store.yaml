@@ -49,3 +49,26 @@ spec:
           serviceAccountRef:
             name: "eso-sa"
 {{- end }}
+{{- if .Values.enablePgStore }}
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: vault-pg-backend
+  namespace: {{ .Release.Namespace }}
+spec:
+  provider:
+    vault:
+      server: "https://vault.vault.svc:8200"
+      version: "v1"
+      caProvider:
+        type: "ConfigMap"
+        name: "internal-ca-bundle"
+        key: "ca.crt"
+      auth:
+        kubernetes:
+          mountPath: "kubernetes"
+          role: "eso-pg-role"
+          serviceAccountRef:
+            name: "eso-sa"
+{{- end }}

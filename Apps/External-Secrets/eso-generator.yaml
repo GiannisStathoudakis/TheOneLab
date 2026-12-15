@@ -9,28 +9,43 @@ spec:
         elements:
           - ns: loki
             db: "false"
+            pg: "false"
           - ns: mimir
             db: "false"
+            pg: "false"
           - ns: tempo
             db: "false"
+            pg: "false"
           - ns: pyroscope
             db: "false"
+            pg: "false"
           - ns: argocd
             db: "false"
+            pg: "false"
           - ns: cert-manager
             db: "false"
+            pg: "false"
           - ns: envoy-gateway-system
             db: "false"
+            pg: "false"
           - ns: ecommerce
             db: "true"
+            pg: "false"
           - ns: authentik
             db: "false"
+            pg: "false"
           - ns: grafana
             db: "false"
+            pg: "false"
           - ns: mysql
             db: "false"
+            pg: "false"
           - ns: redpanda
             db: "false"
+            pg: "false"
+          - ns: kargo
+            db: "false"
+            pg: "false"
   template:
     metadata:
       name: 'eso-store-{{ns}}'
