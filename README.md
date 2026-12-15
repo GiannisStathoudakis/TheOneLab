@@ -22,10 +22,12 @@ flowchart LR
         Vault["Vault<br/>TLS Hot-Reload"] --> ESO["ESO"] --> Apps["Spring Boot<br/>Distroless"]
         Apps -- TLS 1.3 --> MySQL[("MySQL<br/>OpenEBS")]
         Apps <-- SASL_SSL / SCRAM --> RP["Redpanda<br/>Kafka API"]
+        PG[("CloudNativePG<br/>OpenEBS")]
     end
 
     ArgoCD -. Syncs .-> Cluster
     Envoy --> Apps
+    Authentik -- TLS 1.3 --> PG
 ```
 
 ### 2. Unified Observability Pipeline
@@ -100,6 +102,7 @@ flowchart LR
 | :--- | :--- |
 | **Redpanda** | Kafka-compatible event streaming platform serving both microservice messaging and Tempo 3.x's distributed trace WAL. |
 | **MySQL** | Relational database layer with logical database-per-service isolation (`orders_db`, `payment_db`, `stock_db`). |
+| **CloudNativePG** | Operator-managed PostgreSQL cluster backing platform services with logical database isolation (`authentik_db`). |
 
 ### Observability Stack
 
@@ -137,8 +140,8 @@ Security is enforced across every layer of the stack rather than relying solely 
 
 - **Edge & Transport Security:** North-South traffic is terminated at Envoy Gateway with strict **TLS 1.3** and **Post-Quantum Key Exchange (`X25519MLKEM768`)**, fronted by **Authentik OIDC** authentication and namespace-scoped route attachment (`allowedRoutes`).
 - **Network & Kernel Isolation:** **Cilium eBPF** enforces transparent **WireGuard** node-to-node encryption, **eBPF Host Firewall** rules, and default-deny Zero-Trust `CiliumNetworkPolicy` boundaries per namespace.
-- **Internal PKI & End-to-End TLS:** An automated internal CA (`cert-manager` + `trust-manager`) issues ECDSA P-256 certificates for Vault, MySQL, and Redpanda. MySQL enforces `--require-secure-transport=ON` (TLS 1.3) with `sslMode=VERIFY_IDENTITY`, while Redpanda enforces `SASL_SSL` across its Kafka and Admin APIs—verified via Trust-Manager-generated JKS/PEM truststores inside shell-less Distroless Java containers and Tempo.
-- **Zero Static Credentials & Scoped Access:** Vault generates ephemeral, least-privilege MySQL credentials (14h TTL) over encrypted connections and stores isolated **SCRAM-SHA-256** credentials per Kafka client backed by scoped Redpanda topic/group ACLs, all synced via namespace-scoped **External Secrets (`SecretStore`)**, while Vault hot-reloads its own TLS certs via `SIGHUP` without resealing.
+- **Internal PKI & End-to-End TLS:** An automated internal CA (`cert-manager` + `trust-manager`) issues ECDSA P-256 certificates for Vault, MySQL, CloudNativePG, and Redpanda. MySQL enforces `--require-secure-transport=ON` (TLS 1.3 / `VERIFY_IDENTITY`), CloudNativePG enforces `hostssl`-only TLS 1.3 (`verify-full`) with native certificate hot-reload, and Redpanda enforces `SASL_SSL` across its Kafka and Admin APIs—verified via Trust-Manager-generated JKS/PEM truststores inside shell-less Distroless Java containers and Tempo.
+- **Zero Static Credentials & Scoped Access:** Vault generates ephemeral, least-privilege **MySQL & PostgreSQL** credentials (14h TTL, namespace-isolated via Vault identity templating) over encrypted connections with automated rolling reloads via **Stakater Reloader**, and stores isolated **SCRAM-SHA-256** credentials per Kafka client backed by scoped Redpanda topic/group ACLs. All secrets are synced via namespace-scoped **External Secrets (`SecretStore`)**, while Vault hot-reloads its own TLS certs via `SIGHUP` without resealing.
 - **Runtime Hardening & eBPF IPS:** Application pods run as non-root **Distroless JRE** containers with `readOnlyRootFilesystem`, all Linux capabilities dropped, `automountServiceAccountToken: false`, and `-XX:+DisableAttachMechanism`. **Kyverno** enforces admission policies while **Tetragon** blocks fileless/memory execution (`SIGKILL`) at the kernel level, shipping security events to Loki with 1-year retention.
 
-> **Lab Scope Note:** Designed to run the full distributed microservices topology within a 2-node local cluster (32 GB RAM). Stateful workloads (MySQL, Garage, Redpanda, LGTM) run with `replicas: 1`, Kargo runs a single POC stage, and Redpanda is shared between app messaging and Tempo's WAL—all of which would be separated and scaled for high availability in production.
+> **Lab Scope Note:** Designed to run the full distributed microservices topology within a 2-node local cluster (32 GB RAM). Stateful workloads (MySQL, CloudNativePG, Garage, Redpanda, LGTM) run with `replicas: 1`, Kargo runs a single POC stage, and Redpanda is shared between app messaging and Tempo's WAL—all of which would be separated and scaled for high availability in production.
