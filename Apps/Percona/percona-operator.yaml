@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: percona-ps-operator
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://percona.github.io/percona-helm-charts/
+    chart: ps-operator
+    targetRevision: 1.3.0
+    helm:
+      values: |
+        image:
+          pullPolicy: IfNotPresent
+        disableTelemetry: true
+        watchNamespace: mysql
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: percona-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
