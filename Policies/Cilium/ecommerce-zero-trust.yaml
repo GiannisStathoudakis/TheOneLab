@@ -43,13 +43,15 @@ spec:
         - matchLabels: {}
 
     # Allow OTLP telemetry to hostNetwork Grafana Alloy
-    - toEntities:
-        - host
-        - remote-node
+    - toEndpoints:
+      - matchLabels:
+        k8s:io.kubernetes.pod.namespace: grafana
+        app.kubernetes.io/instance: alloy-gateway
       toPorts:
         - ports:
             - port: "4317"
               protocol: TCP
+
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: pyroscope
