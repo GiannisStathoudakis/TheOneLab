@@ -214,9 +214,6 @@ spec:
                   url = "http://loki-write.loki.svc.cluster.local:3100/loki/api/v1/push"
                   tenant_id = "infra"
                 }
-                wal {
-                  enabled = true
-                }
               }
 
               local.file_match "tetragon_logs" {
