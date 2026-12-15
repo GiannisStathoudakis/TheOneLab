@@ -1,0 +1,33 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  namespace: postgres
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.5
+
+  certificates:
+    serverTLSSecret: postgres-tls
+    serverCASecret: postgres-tls
+
+  postgresql:
+    parameters:
+      ssl_min_protocol_version: "TLSv1.3"
+      shared_buffers: "128MB"
+      max_connections: "100"
+    pg_hba:
+      - hostssl all all all scram-sha-256
+      - hostnossl all all all reject
+
+  storage:
+    size: 5Gi
+    storageClass: openebs-lvm
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
