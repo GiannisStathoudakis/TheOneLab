@@ -24,12 +24,9 @@ spec:
             - apiGroups: ["discovery.k8s.io"]
               resources: ["endpointslices"]
               verbs: ["get", "list", "watch"]
-            - apiGroups: ["apps"]
-              resources: ["replicasets"]
-              verbs: ["get", "list", "watch"]
           clusterRules:
             - apiGroups: [""]
-              resources: ["nodes", "nodes/metrics", "nodes/proxy"]
+              resources: ["nodes", "nodes/metrics"]
               verbs: ["get", "list", "watch"]
 
         controller:
@@ -57,7 +54,7 @@ spec:
                   path: /
 
         alloy:
-          stabilityLevel: experimental
+          stabilityLevel: generally-available
           storagePath: /var/lib/alloy
 
           clustering:
@@ -69,32 +66,25 @@ spec:
                 fieldRef:
                   fieldPath: spec.nodeName
 
-          extraPorts:
-            - name: otlp-grpc
-              port: 4317
-              targetPort: 4317
-              protocol: TCP
-            - name: otlp-http
-              port: 4318
-              targetPort: 4318
-              protocol: TCP
-
           # -----------------------------------------------------------
           # DAEMONSET RESOURCE GUARDRAILS
           # -----------------------------------------------------------
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
+              memory: 200Mi
             limits:
               cpu: 500m
-              memory: 1024Mi
+              memory: 768Mi
 
           securityContext:
             runAsNonRoot: true
             runAsUser: 473
             runAsGroup: 473
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
             capabilities:
               drop: ["ALL"]
 
@@ -176,13 +166,6 @@ spec:
                 }
               }
 
-              prometheus.remote_write "mimir_app" {
-                endpoint {
-                  url = "http://mimir-distributor.mimir.svc.cluster.local:8080/api/v1/push"
-                  headers = { "X-Scope-OrgID" = "app" }
-                }
-              }
-
               discovery.kubernetes "nodes" { role = "node" }
               discovery.relabel "cadvisor" {
                 targets = discovery.kubernetes.nodes.targets
@@ -193,16 +176,16 @@ spec:
                 }
               }
               prometheus.scrape "cadvisor" {
-                targets             = discovery.relabel.cadvisor.output
-                scheme              = "https"
-                metrics_path        = "/metrics/cadvisor"
-                bearer_token_file   = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+                targets           = discovery.relabel.cadvisor.output
+                scheme            = "https"
+                metrics_path      = "/metrics/cadvisor"
+                bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
                 tls_config { insecure_skip_verify = true }
-                forward_to = [prometheus.remote_write.mimir_infra.receiver] 
+                forward_to = [prometheus.remote_write.mimir_infra.receiver]
               }
 
               // ==========================================
-              // 3. Loki Infrastructure Logs & Writers
+              // 3. Loki Infrastructure & Tetragon Logs
               // ==========================================
               loki.source.kubernetes "infra_logs" {
                 targets    = discovery.relabel.infra_pods.output
@@ -217,7 +200,7 @@ spec:
                 }
                 stage.json {
                   expressions = { level = "level" }
-                  drop_malformed = false 
+                  drop_malformed = false
                 }
                 stage.regex {
                   expression = "^\\d{4}-\\d{2}-\\d{2}[T\\s]\\d{2}:\\d{2}:\\d{2}\\.\\d+Z?\\s+(?P<level>INFO|DEBUG|WARN|WARNING|ERROR|FATAL|TRACE)\\s+"
@@ -230,16 +213,6 @@ spec:
                 endpoint {
                   url = "http://loki-write.loki.svc.cluster.local:3100/loki/api/v1/push"
                   tenant_id = "infra"
-                }
-                wal {
-                  enabled = true
-                }
-              }
-
-              loki.write "loki_app" {
-                endpoint {
-                  url = "http://loki-write.loki.svc.cluster.local:3100/loki/api/v1/push"
-                  tenant_id = "app"
                 }
                 wal {
                   enabled = true
@@ -277,129 +250,7 @@ spec:
               }
 
               // ==========================================
-              // 4. OTLP Pipeline (Traces, Metrics & App Logs)
-              // ==========================================
-              otelcol.receiver.otlp "default" {
-                grpc { endpoint = "0.0.0.0:4317" }
-                http { endpoint = "0.0.0.0:4318" }
-                output {
-                  traces  = [otelcol.processor.k8sattributes.default.input]
-                  metrics = [otelcol.processor.k8sattributes.default.input]
-                  logs    = [otelcol.processor.k8sattributes.default.input]
-                }
-              }
-
-              otelcol.processor.k8sattributes "default" {
-                extract {
-                  metadata = [
-                    "k8s.namespace.name",
-                    "k8s.pod.name",
-                    "k8s.node.name",
-                  ]
-                }
-
-                pod_association {
-                  source {
-                    from = "resource_attribute"
-                    name = "k8s.pod.ip"
-                  }
-                }
-                pod_association {
-                  source {
-                    from = "connection"
-                  }
-                }
-
-                output {
-                  traces  = [otelcol.processor.filter.drop_noise.input]
-                  metrics = [otelcol.processor.transform.add_namespace.input]
-                  logs    = [otelcol.processor.transform.map_log_level.input]
-                }
-              }
-
-              otelcol.processor.transform "map_log_level" {
-                error_mode = "ignore"
-                log_statements {
-                  context = "log"
-                  statements = [
-                    `set(attributes["level"], severity_text)`,
-                    `set(attributes["loki.attribute.labels"], "level")`,
-                    `set(resource.attributes["namespace"], resource.attributes["k8s.namespace.name"])`,
-                    `set(resource.attributes["pod"], resource.attributes["k8s.pod.name"])`,
-                    `set(resource.attributes["container"], resource.attributes["k8s.container.name"])`,
-                    `set(resource.attributes["service_name"], resource.attributes["service.name"])`,
-                    `set(resource.attributes["loki.resource.labels"], "namespace, pod, container, service_name")`,
-                  ]
-                }
-
-                output {
-                  logs = [otelcol.processor.batch.logs.input]
-                }
-              }
-
-              otelcol.processor.filter "drop_noise" {
-                error_mode = "ignore"
-                traces {
-                  span = [
-                    `IsMatch(name, ".*actuator/health.*")`,
-                    `IsMatch(attributes["http.target"], ".*actuator/health.*")`,
-                    `IsMatch(attributes["url.path"], ".*actuator/health.*")`,
-                    `attributes["http.target"] == "/health"`,
-                    `attributes["http.target"] == "/ready"`,
-                    `attributes["http.route"] == "/healthz"`,
-                    `attributes["url.path"] == "/ready"`,
-                    `attributes["url.path"] == "/healthz"`,
-                  ]
-                }
-                output {
-                  traces = [otelcol.processor.batch.traces.input] 
-                }
-              }
-
-              otelcol.processor.transform "add_namespace" {
-                error_mode = "ignore"
-                metric_statements {
-                  context = "datapoint"
-                  statements = [
-                    `set(datapoint.attributes["namespace"], resource.attributes["k8s.namespace.name"])`,
-                    `set(datapoint.attributes["pod"], resource.attributes["k8s.pod.name"])`,
-                    `set(datapoint.attributes["container"], resource.attributes["k8s.container.name"])`,
-                  ]
-                }
-                output {
-                  metrics = [otelcol.processor.batch.metrics.input]
-                }
-              }
-
-              otelcol.processor.batch "traces" {
-                output { traces = [otelcol.exporter.otlp.tempo.input] }
-              }
-
-              otelcol.processor.batch "metrics" {
-                output { metrics = [otelcol.exporter.prometheus.to_mimir_app.input] }
-              }
-
-              otelcol.processor.batch "logs" {
-                output { logs = [otelcol.exporter.loki.to_loki_app.input] }
-              }
-
-              otelcol.exporter.loki "to_loki_app" {
-                forward_to = [loki.write.loki_app.receiver]
-              }
-
-              otelcol.exporter.otlp "tempo" {
-                client {
-                  endpoint = "tempo-distributor.tempo.svc.cluster.local:4317"
-                  tls { insecure = true }
-                }
-              }
-
-              otelcol.exporter.prometheus "to_mimir_app" {
-                forward_to = [prometheus.remote_write.mimir_app.receiver]
-              }
-
-              // ==========================================
-              // 5. Prometheus Service Discovery
+              // 4. Prometheus Service Discovery
               // ==========================================
               discovery.kubernetes "endpointslices" {
                 role = "endpointslice"
@@ -442,7 +293,7 @@ spec:
               }
 
               // ==========================================
-              // 6. Host/Node Metrics
+              // 5. Host/Node Metrics
               // ==========================================
               prometheus.exporter.unix "host" {
                 procfs_path = "/host/proc"
