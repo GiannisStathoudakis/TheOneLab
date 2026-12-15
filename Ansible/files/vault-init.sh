@@ -97,6 +97,25 @@ vault write auth/kubernetes/role/eso-db-role \
     token_ttl=14h \
     token_max_ttl=14h >/dev/null
 
+# 3. Namespace-isolated dynamic PostgreSQL role
+vault policy write eso-pg-policy - << HCL
+path "database/creds/{{identity.entity.aliases.${K8S_ACCESSOR}.metadata.service_account_namespace}}-pg-role" {
+  capabilities = ["read"]
+}
+path "auth/token/lookup-self" {
+  capabilities = ["read"]
+}
+HCL
+
+vault write auth/kubernetes/role/eso-pg-role \
+    bound_service_account_names=eso-sa \
+    bound_service_account_namespaces=authentik,kargo \
+    policies=eso-pg-policy \
+    token_type=service \
+    token_no_default_policy=true \
+    token_ttl=14h \
+    token_max_ttl=14h >/dev/null
+
 # Store Cloudflare token under cert-manager namespace path
 vault kv put secret/cert-manager/cloudflare api-token="$CLOUDFLARE_TOKEN" >/dev/null
 echo "Vault bootstrap complete."

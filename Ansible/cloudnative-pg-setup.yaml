@@ -1,0 +1,134 @@
+---
+- hosts: master
+  vars_files:
+    - files/cluster-keys.json
+
+  vars:
+    pg_apps:
+      - { name: authentik, db: authentik_db, owner: authentik_owner }
+      - { name: kargo,     db: kargo_db,     owner: kargo_owner }
+
+  tasks:
+    - name: 01. Ensure Database Secrets Engine is enabled in Vault
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        vault secrets list | grep -q "^database/" || vault secrets enable -path=database database
+        EOF
+      changed_when: false
+      no_log: true
+
+    - name: 02. Create isolated owner roles and databases in PostgreSQL
+      ansible.builtin.shell: |
+        kubectl exec -i -n postgres postgres-1 -c postgres -- psql -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ item.owner }}') THEN
+            CREATE ROLE {{ item.owner }} NOLOGIN;
+          END IF;
+        END $$;
+        SELECT 'CREATE DATABASE {{ item.db }} OWNER {{ item.owner }}'
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '{{ item.db }}')\gexec
+        REVOKE ALL ON DATABASE {{ item.db }} FROM PUBLIC;
+        GRANT ALL PRIVILEGES ON DATABASE {{ item.db }} TO {{ item.owner }};
+        SQL
+      loop: "{{ pg_apps }}"
+      changed_when: true
+
+    - name: 03. Check if Vault is already configured with PostgreSQL vault_admin
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        CFG=$(vault read -field=connection_details database/config/platform-postgres 2>/dev/null)
+        echo "$CFG" | grep -q 'username:vault_admin' && echo "$CFG" | grep -q 'sslmode=verify-full'
+        EOF
+      register: pg_vault_configured
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    - name: 04. Bootstrap dedicated vault_admin user and rotate its password in Vault
+      when: pg_vault_configured.rc != 0
+      block:
+        - name: 04a. Generate ephemeral password once for vault_admin
+          ansible.builtin.set_fact:
+            pg_vault_temp_pass: "{{ lookup('password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+          no_log: true
+
+        - name: 04b. Create/reset vault_admin in PostgreSQL with CREATEROLE
+          ansible.builtin.shell: |
+            printf '%s\n' "$VAULT_TEMP_PASS" | kubectl exec -i -n postgres postgres-1 -c postgres -- sh -c '
+              IFS= read -r VAULT_PASS
+              psql -v ON_ERROR_STOP=1 -U postgres -v pass="$VAULT_PASS" <<SQL
+              DO \$\$
+              BEGIN
+                IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '\''vault_admin'\'') THEN
+                  CREATE ROLE vault_admin WITH LOGIN CREATEROLE PASSWORD '\''${VAULT_PASS}'\'';
+                ELSE
+                  ALTER ROLE vault_admin WITH LOGIN CREATEROLE PASSWORD '\''${VAULT_PASS}'\'';
+                END IF;
+              END \$\$;
+              GRANT CONNECT ON DATABASE postgres TO vault_admin;
+              GRANT pg_signal_backend TO vault_admin;
+            SQL
+            '
+          environment:
+            VAULT_TEMP_PASS: "{{ pg_vault_temp_pass }}"
+          changed_when: true
+          no_log: true
+
+
+        - name: 04c. Configure PostgreSQL Connection Plugin in Vault over TLS 1.3 (verify-full)
+          ansible.builtin.shell: |
+            kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+            export VAULT_TOKEN={{ root_token | quote }}
+            vault write database/config/platform-postgres \
+              plugin_name="postgresql-database-plugin" \
+              allowed_roles="*-pg-role" \
+              connection_url="postgresql://{{ '{{username}}:{{password}}' }}@postgres-rw.postgres.svc.cluster.local:5432/postgres?sslmode=verify-full&sslrootcert=/vault/tls/ca.crt" \
+              username="vault_admin" \
+              password={{ pg_vault_temp_pass | quote }} \
+              password_authentication="scram-sha-256"
+            EOF
+          changed_when: true
+          no_log: true
+
+        - name: 04d. Immediately rotate vault_admin password so only Vault knows it
+          ansible.builtin.shell: |
+            kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+            export VAULT_TOKEN={{ root_token | quote }}
+            vault write -f database/rotate-root/platform-postgres
+            EOF
+          changed_when: true
+          no_log: true
+
+    - name: 05. Grant WITH ADMIN OPTION on each app owner role to vault_admin
+      ansible.builtin.shell: |
+        kubectl exec -i -n postgres postgres-1 -c postgres -- \
+          psql -v ON_ERROR_STOP=1 -U postgres -c "GRANT {{ item.owner }} TO vault_admin WITH ADMIN OPTION;"
+      loop: "{{ pg_apps }}"
+      changed_when: true
+
+    - name: 06. Create isolated Vault dynamic roles for PostgreSQL apps
+      ansible.builtin.shell: |
+        kubectl exec -i -n vault vault-0 -c vault -- sh -s << 'EOF'
+        export VAULT_TOKEN={{ root_token | quote }}
+        cat << 'JSON' | vault write database/roles/{{ item.name }}-pg-role -
+        {
+          "db_name": "platform-postgres",
+          "creation_statements": [
+            "CREATE ROLE \"{% raw %}{{name}}{% endraw %}\" WITH LOGIN PASSWORD '{% raw %}{{password}}{% endraw %}' VALID UNTIL '{% raw %}{{expiration}}{% endraw %}' IN ROLE {{ item.owner }};",
+            "ALTER ROLE \"{% raw %}{{name}}{% endraw %}\" SET ROLE {{ item.owner }};"
+          ],
+          "revocation_statements": [
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{% raw %}{{name}}{% endraw %}';",
+            "DROP ROLE IF EXISTS \"{% raw %}{{name}}{% endraw %}\";"
+          ],
+          "default_ttl": "14h",
+          "max_ttl": "14h"
+        }
+        JSON
+        EOF
+      loop: "{{ pg_apps }}"
+      changed_when: true
+      no_log: true
