@@ -1,0 +1,22 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik-db-credentials
+  namespace: authentik
+spec:
+  refreshInterval: "12h"
+  secretStoreRef:
+    name: vault-pg-backend
+    kind: SecretStore
+  target:
+    name: authentik-db-credentials
+    creationPolicy: Owner
+  data:
+    - secretKey: username
+      remoteRef:
+        key: database/creds/authentik-pg-role
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: database/creds/authentik-pg-role
+        property: password
