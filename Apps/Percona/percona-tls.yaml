@@ -4,7 +4,7 @@ metadata:
   name: percona-tls
   namespace: mysql
 spec:
-  secretName: percona-tls
+  secretName: percona-ssl
   duration: 8760h
   renewBefore: 720h
   privateKey:
