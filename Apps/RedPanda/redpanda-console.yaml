@@ -37,6 +37,9 @@ spec:
               secretKeyRef:
                 name: redpanda-superusers
                 key: password
+          - name: SSL_CERT_FILE
+            value: /etc/ssl/internal-ca/ca.crt
+
 
         extraVolumes:
           - name: internal-ca
@@ -53,11 +56,11 @@ spec:
 
         resources:
           limits:
-            cpu: 100m
-            memory: 128Mi
+            cpu: 500m
+            memory: 512Mi
           requests:
             cpu: 100m
-            memory: 128Mi
+            memory: 256Mi
 
         ingress:
           enabled: false
