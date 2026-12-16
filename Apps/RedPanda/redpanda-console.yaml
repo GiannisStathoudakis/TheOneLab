@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://charts.redpanda.com
     chart: console
-    targetRevision: 3.8.0
+    targetRevision: 3.15.0
     helm:
       values: |
         config:
@@ -47,6 +47,9 @@ spec:
           - name: internal-ca
             mountPath: /etc/ssl/internal-ca
             readOnly: true
+        
+        secret:
+          create: false
 
         resources:
           limits:
