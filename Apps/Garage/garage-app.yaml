@@ -7,14 +7,14 @@ spec:
   project: default
   source:
     repoURL: https://git.deuxfleurs.fr/Deuxfleurs/garage.git
-    targetRevision: v2.3.0
+    targetRevision: v2.6.0
     path: script/helm/garage
     helm:
       values: |
         deployment:
           replicaCount: 1
         garage:
-          replicationFactor: 1
+          replicationFactor: "1"
         persistence:
           meta:
             storageClass: "openebs-lvm"
