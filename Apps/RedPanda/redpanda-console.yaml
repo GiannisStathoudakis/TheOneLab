@@ -29,7 +29,6 @@ spec:
                 - https://redpanda.redpanda.svc.cluster.local:9644
               tls:
                 enabled: true
-                caFilepath: /etc/ssl/internal-ca/ca.crt
 
         extraEnv:
           - name: KAFKA_SASL_PASSWORD
