@@ -4,48 +4,28 @@ metadata:
   name: eso-secret-stores
   namespace: argocd
 spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=zero"]
   generators:
     - list:
         elements:
           - ns: loki
-            db: "false"
-            pg: "false"
           - ns: mimir
-            db: "false"
-            pg: "false"
           - ns: tempo
-            db: "false"
-            pg: "false"
           - ns: pyroscope
-            db: "false"
-            pg: "false"
           - ns: argocd
-            db: "false"
-            pg: "false"
           - ns: cert-manager
-            db: "false"
-            pg: "false"
           - ns: envoy-gateway-system
-            db: "false"
-            pg: "false"
           - ns: ecommerce
             db: "true"
-            pg: "false"
           - ns: authentik
-            db: "false"
             pg: "true"
           - ns: grafana
-            db: "false"
-            pg: "false"
           - ns: mysql
-            db: "false"
-            pg: "false"
           - ns: redpanda
-            db: "false"
-            pg: "false"
   template:
     metadata:
-      name: 'eso-store-{{ns}}'
+      name: 'eso-store-{{ .ns }}'
     spec:
       project: default
       source:
@@ -55,12 +35,12 @@ spec:
         helm:
           parameters:
             - name: enableDbStore
-              value: '{{db}}'
+              value: '{{ .db | default "false" }}'
             - name: enablePgStore
-              value: '{{pg}}'
+              value: '{{ .pg | default "false" }}'
       destination:
         server: https://kubernetes.default.svc
-        namespace: '{{ns}}'
+        namespace: '{{ .ns }}'
       syncPolicy:
         automated:
           prune: true
