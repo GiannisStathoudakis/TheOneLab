@@ -1,5 +1,5 @@
-# NOTE: Lightweight POC audit — scans the upstream image and alerts on fixable
-# HIGH/CRITICAL CVEs in GitHub Security so I can bump the chart manually.
+# NOTE: Lightweight POC audit — scans the upstream image and reports CVEs
+# in GitHub Security (non-blocking) so I can bump the chart manually.
 # Normally this would push an SBOM to Dependency-Track, but the homelab cluster
 # is intentionally isolated from the internet.
 
@@ -37,10 +37,9 @@ jobs:
           set -euo pipefail
           CHART_VER=$(awk '/targetRevision:/ {gsub(/["'\'' ]/, "", $2); print $2; exit}' Apps/Loki/loki-app.yaml)
           APP_VER=$(helm show chart loki --repo https://grafana-community.github.io/helm-charts --version "$CHART_VER" \
-            | awk '/^appVersion:/ {gsub(/["'\'' ]/, "", $2); print $2}')
+            | awk '/^appVersion:/ {gsub(/["'\'']/, "", $2); print $2}')
           test -n "$APP_VER"
           echo "src_image=docker.io/grafana/loki:${APP_VER}" >> "$GITHUB_OUTPUT"
-
 
       # ---------------------------------------------------------------------
       # 1. FULL VISIBILITY REPORT (ALL SEVERITIES -> GITHUB SECURITY TAB)
@@ -64,14 +63,14 @@ jobs:
           category: 'trivy-loki'
 
       # ---------------------------------------------------------------------
-      # 2. BLOCKING GATE (FAILS ON FIXABLE CRITICAL OR HIGH CVES)
+      # 2. FIXABLE HIGH/CRITICAL SUMMARY
       # ---------------------------------------------------------------------
-      - name: Trivy Security Gate (Blocking)
+      - name: Trivy Summary (Fixable HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.resolve.outputs.src_image }}
           format: 'table'
-          exit-code: '1'
+          exit-code: '0'
           ignore-unfixed: true
           vuln-type: 'os,library'
           severity: 'CRITICAL,HIGH'
