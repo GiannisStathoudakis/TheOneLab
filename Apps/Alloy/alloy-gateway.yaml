@@ -160,6 +160,41 @@ spec:
                 }
 
                 output {
+                  traces  = [otelcol.processor.transform.otel_defaults.input]
+                  metrics = [otelcol.processor.transform.otel_defaults.input]
+                  logs    = [otelcol.processor.transform.otel_defaults.input]
+                }
+              }
+
+              otelcol.processor.transform "otel_defaults" {
+                error_mode = "ignore"
+
+                trace_statements {
+                  context = "resource"
+                  statements = [
+                    `set(attributes["deployment.environment"], "prod") where attributes["deployment.environment"] == nil`,
+                    `set(attributes["deployment.environment.name"], attributes["deployment.environment"]) where attributes["deployment.environment.name"] == nil`,
+                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil`,
+                  ]
+                }
+                metric_statements {
+                  context = "resource"
+                  statements = [
+                    `set(attributes["deployment.environment"], "prod") where attributes["deployment.environment"] == nil`,
+                    `set(attributes["deployment.environment.name"], attributes["deployment.environment"]) where attributes["deployment.environment.name"] == nil`,
+                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil`,
+                  ]
+                }
+                log_statements {
+                  context = "resource"
+                  statements = [
+                    `set(attributes["deployment.environment"], "prod") where attributes["deployment.environment"] == nil`,
+                    `set(attributes["deployment.environment.name"], attributes["deployment.environment"]) where attributes["deployment.environment.name"] == nil`,
+                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil`,
+                  ]
+                }
+
+                output {
                   traces  = [otelcol.processor.filter.drop_noise.input]
                   metrics = [otelcol.processor.transform.add_namespace.input]
                   logs    = [otelcol.processor.transform.map_log_level.input]
@@ -212,6 +247,8 @@ spec:
                     `set(datapoint.attributes["pod"], resource.attributes["k8s.pod.name"])`,
                     `set(datapoint.attributes["container"], resource.attributes["k8s.container.name"])`,
                     `set(datapoint.attributes["service_name"], resource.attributes["service.name"])`,
+                    `set(datapoint.attributes["service_namespace"], resource.attributes["service.namespace"])`,
+                    `set(datapoint.attributes["deployment_environment_name"], resource.attributes["deployment.environment.name"])`,
                   ]
                 }
                 output {
