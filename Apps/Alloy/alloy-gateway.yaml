@@ -174,7 +174,8 @@ spec:
                   statements = [
                     `set(attributes["deployment.environment"], "prod") where attributes["deployment.environment"] == nil`,
                     `set(attributes["deployment.environment.name"], attributes["deployment.environment"]) where attributes["deployment.environment.name"] == nil`,
-                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil`,
+                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil and attributes["k8s.namespace.name"] != nil`,
+                    `set(attributes["service.namespace"], "ecommerce") where attributes["service.namespace"] == nil`,
                   ]
                 }
                 metric_statements {
@@ -182,7 +183,8 @@ spec:
                   statements = [
                     `set(attributes["deployment.environment"], "prod") where attributes["deployment.environment"] == nil`,
                     `set(attributes["deployment.environment.name"], attributes["deployment.environment"]) where attributes["deployment.environment.name"] == nil`,
-                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil`,
+                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil and attributes["k8s.namespace.name"] != nil`,
+                    `set(attributes["service.namespace"], "ecommerce") where attributes["service.namespace"] == nil`,
                   ]
                 }
                 log_statements {
@@ -190,13 +192,14 @@ spec:
                   statements = [
                     `set(attributes["deployment.environment"], "prod") where attributes["deployment.environment"] == nil`,
                     `set(attributes["deployment.environment.name"], attributes["deployment.environment"]) where attributes["deployment.environment.name"] == nil`,
-                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil`,
+                    `set(attributes["service.namespace"], attributes["k8s.namespace.name"]) where attributes["service.namespace"] == nil and attributes["k8s.namespace.name"] != nil`,
+                    `set(attributes["service.namespace"], "ecommerce") where attributes["service.namespace"] == nil`,
                   ]
                 }
 
                 output {
                   traces  = [otelcol.processor.filter.drop_noise.input]
-                  metrics = [otelcol.processor.transform.add_namespace.input]
+                  metrics = [otelcol.processor.batch.metrics.input]
                   logs    = [otelcol.processor.transform.map_log_level.input]
                 }
               }
@@ -238,34 +241,36 @@ spec:
                 }
               }
 
-              otelcol.processor.transform "add_namespace" {
-                error_mode = "ignore"
-                metric_statements {
-                  context = "datapoint"
-                  statements = [
-                    `set(datapoint.attributes["namespace"], resource.attributes["k8s.namespace.name"])`,
-                    `set(datapoint.attributes["pod"], resource.attributes["k8s.pod.name"])`,
-                    `set(datapoint.attributes["container"], resource.attributes["k8s.container.name"])`,
-                    `set(datapoint.attributes["service_name"], resource.attributes["service.name"])`,
-                    `set(datapoint.attributes["service_namespace"], resource.attributes["service.namespace"])`,
-                    `set(datapoint.attributes["deployment_environment_name"], resource.attributes["deployment.environment.name"])`,
-                  ]
-                }
-                output {
-                  metrics = [otelcol.processor.batch.metrics.input]
-                }
-              }
-
               otelcol.processor.batch "traces" {
                 output { traces = [otelcol.exporter.otlp.tempo.input] }
               }
 
               otelcol.processor.batch "metrics" {
-                output { metrics = [otelcol.exporter.prometheus.to_mimir_app.input] }
+                output { metrics = [otelcol.exporter.otlphttp.mimir_app.input] }
               }
 
               otelcol.processor.batch "logs" {
                 output { logs = [otelcol.exporter.otlphttp.loki_app.input] }
+              }
+
+              // ==========================================
+              // 3. OTLP Exporters (Tempo, Mimir, Loki)
+              // ==========================================
+              otelcol.exporter.otlp "tempo" {
+                client {
+                  endpoint = "tempo-distributor.tempo.svc.cluster.local:4317"
+                  tls { insecure = true }
+                }
+              }
+
+              otelcol.exporter.otlphttp "mimir_app" {
+                client {
+                  endpoint = "http://mimir-distributor.mimir.svc.cluster.local:8080/otlp"
+                  headers = {
+                    "X-Scope-OrgID" = "app",
+                  }
+                  tls { insecure = true }
+                }
               }
 
               otelcol.exporter.otlphttp "loki_app" {
@@ -274,25 +279,12 @@ spec:
                   headers = {
                     "X-Scope-OrgID" = "app",
                   }
-                  tls {
-                    insecure = true
-                  }
-                }
-              }
-
-              otelcol.exporter.otlp "tempo" {
-                client {
-                  endpoint = "tempo-distributor.tempo.svc.cluster.local:4317"
                   tls { insecure = true }
                 }
               }
 
-              otelcol.exporter.prometheus "to_mimir_app" {
-                forward_to = [prometheus.remote_write.mimir_app.receiver]
-              }
-
               // ==========================================
-              // 3. Loki & Mimir Writers
+              // 4. Loki Writers (for Kubernetes Events)
               // ==========================================
               loki.write "loki_infra" {
                 endpoint {
@@ -305,13 +297,6 @@ spec:
                 endpoint {
                   url       = "http://loki-write.loki.svc.cluster.local:3100/loki/api/v1/push"
                   tenant_id = "app"
-                }
-              }
-
-              prometheus.remote_write "mimir_app" {
-                endpoint {
-                  url     = "http://mimir-distributor.mimir.svc.cluster.local:8080/api/v1/push"
-                  headers = { "X-Scope-OrgID" = "app" }
                 }
               }
 
