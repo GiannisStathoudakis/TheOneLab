@@ -39,6 +39,9 @@ spec:
               push_grpc_method_enabled: true
               ring:
                 replication_factor: 1
+            limits:
+              otel_keep_identifying_resource_attributes: true
+              promote_otel_resource_attributes: "service.instance.id,service.name,service.namespace,deployment.environment.name,deployment.environment,service.version,k8s.namespace.name,k8s.pod.name,k8s.container.name,k8s.node.name"
             blocks_storage:
               backend: s3
               s3:
@@ -48,6 +51,7 @@ spec:
                 access_key_id: ${AWS_ACCESS_KEY_ID}
                 secret_access_key: ${AWS_SECRET_ACCESS_KEY}
                 insecure: true
+
 
         ingester:
           replicas: 1
