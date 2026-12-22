@@ -58,7 +58,6 @@ spec:
               processors:
                 - service-graphs
                 - span-metrics
-                - local-blocks
 
         # -----------------------------------------------------------
         # THE KAFKA/REDPANDA PIPELINE
@@ -189,9 +188,6 @@ spec:
                   - "http.response.status_code"
                   - "http.route"
                   - "db.system"
-              local_blocks:
-                filter_server_spans: false
-                flush_to_storage: true
             storage:
               path: "/var/tempo/wal"
               remote_write_add_org_id_header: false
