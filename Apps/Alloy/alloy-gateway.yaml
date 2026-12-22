@@ -172,12 +172,10 @@ spec:
                   context = "log"
                   statements = [
                     `set(attributes["level"], severity_text)`,
-                    `set(attributes["loki.attribute.labels"], "level")`,
                     `set(resource.attributes["namespace"], resource.attributes["k8s.namespace.name"])`,
                     `set(resource.attributes["pod"], resource.attributes["k8s.pod.name"])`,
                     `set(resource.attributes["container"], resource.attributes["k8s.container.name"])`,
                     `set(resource.attributes["service_name"], resource.attributes["service.name"])`,
-                    `set(resource.attributes["loki.resource.labels"], "namespace, pod, container, service_name")`,
                   ]
                 }
 
@@ -213,6 +211,7 @@ spec:
                     `set(datapoint.attributes["namespace"], resource.attributes["k8s.namespace.name"])`,
                     `set(datapoint.attributes["pod"], resource.attributes["k8s.pod.name"])`,
                     `set(datapoint.attributes["container"], resource.attributes["k8s.container.name"])`,
+                    `set(datapoint.attributes["service_name"], resource.attributes["service.name"])`,
                   ]
                 }
                 output {
@@ -229,11 +228,19 @@ spec:
               }
 
               otelcol.processor.batch "logs" {
-                output { logs = [otelcol.exporter.loki.to_loki_app.input] }
+                output { logs = [otelcol.exporter.otlphttp.loki_app.input] }
               }
 
-              otelcol.exporter.loki "to_loki_app" {
-                forward_to = [loki.write.loki_app.receiver]
+              otelcol.exporter.otlphttp "loki_app" {
+                client {
+                  endpoint = "http://loki-write.loki.svc.cluster.local:3100/otlp"
+                  headers = {
+                    "X-Scope-OrgID" = "app",
+                  }
+                  tls {
+                    insecure = true
+                  }
+                }
               }
 
               otelcol.exporter.otlp "tempo" {
